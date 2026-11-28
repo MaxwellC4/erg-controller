@@ -1,0 +1,76 @@
+// IndexedDB storage for ride history. Ride summaries and the (large) sample
+// arrays are kept in separate stores so the history list loads quickly.
+const DB_NAME = 'ergc';
+const DB_VERSION = 1;
+let dbPromise;
+
+function open() {
+  dbPromise ??= new Promise((resolve, reject) => {
+    const rq = indexedDB.open(DB_NAME, DB_VERSION);
+    rq.onupgradeneeded = () => {
+      const db = rq.result;
+      if (!db.objectStoreNames.contains('rides')) db.createObjectStore('rides', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('samples')) db.createObjectStore('samples', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+    };
+    rq.onsuccess = () => resolve(rq.result);
+    rq.onerror = () => reject(rq.error);
+  });
+  return dbPromise;
+}
+
+const req = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const done = t => new Promise((res, rej) => { t.oncomplete = () => res(); t.onerror = t.onabort = () => rej(t.error); });
+
+export async function saveRide(ride) {
+  const db = await open();
+  const { samples, ...summary } = ride;
+  const t = db.transaction(['rides', 'samples'], 'readwrite');
+  t.objectStore('rides').put(summary);
+  t.objectStore('samples').put({ id: ride.id, samples });
+  return done(t);
+}
+
+export async function listRides() {
+  const db = await open();
+  const all = await req(db.transaction('rides').objectStore('rides').getAll());
+  return all.sort((a, b) => b.startTime - a.startTime);
+}
+
+export async function getRide(id) {
+  const db = await open();
+  const t = db.transaction(['rides', 'samples']);
+  const [summary, s] = await Promise.all([
+    req(t.objectStore('rides').get(id)),
+    req(t.objectStore('samples').get(id)),
+  ]);
+  return summary ? { ...summary, samples: s?.samples } : null;
+}
+
+export async function deleteRide(id) {
+  const db = await open();
+  const t = db.transaction(['rides', 'samples'], 'readwrite');
+  t.objectStore('rides').delete(id);
+  t.objectStore('samples').delete(id);
+  return done(t);
+}
+
+// In-progress ride snapshot, used to recover a ride after a crash or closed tab.
+export async function saveDraft(draft) {
+  const db = await open();
+  const t = db.transaction('kv', 'readwrite');
+  t.objectStore('kv').put(draft, 'draft');
+  return done(t);
+}
+
+export async function getDraft() {
+  const db = await open();
+  return req(db.transaction('kv').objectStore('kv').get('draft'));
+}
+
+export async function clearDraft() {
+  const db = await open();
+  const t = db.transaction('kv', 'readwrite');
+  t.objectStore('kv').delete('draft');
+  return done(t);
+}
