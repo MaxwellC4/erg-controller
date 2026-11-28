@@ -181,7 +181,9 @@ body.riding main { max-width: none; }
   .tiles-sub { grid-template-columns: 1fr 1fr; }
   .nav a { padding: 6px 7px; }
   .pills { display: none; }
-  .top { gap: 10px; }
+  .top { gap: 6px 10px; flex-wrap: wrap; }
+  .top-right { flex-basis: 100%; }
+  .rider-select { width: 100%; }
   .end-btns { margin-left: 0; }
 }
 
