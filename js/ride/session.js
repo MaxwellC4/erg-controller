@@ -10,6 +10,7 @@ import { expand, totalDuration, segValueAt, toWatts } from '../workout/model.js'
 import { Recorder } from './recorder.js';
 import { buildRide } from './stats.js';
 import { beep } from '../ui/sound.js';
+import { startTicker } from '../core/ticker.js';
 
 const TICK_MS = 250;
 
@@ -45,7 +46,10 @@ export class RideSession extends Emitter {
     this._force = true;
     this._beeped = -1;
     this._draftAt = performance.now();
-    this._timer = setInterval(() => this._tick(), TICK_MS);
+    // Worker-driven ticks keep running when the window is minimized or covered;
+    // incoming sensor data also drives the clock as a second safety net.
+    this._stopTicker = startTicker(() => this._tick(), TICK_MS);
+    this._offData = devices.on('data', () => { if (performance.now() - this._last >= TICK_MS) this._tick(); });
   }
 
   get isWorkout() { return this.segs.length > 0; }
@@ -67,6 +71,7 @@ export class RideSession extends Emitter {
   pause(reason = 'manual') {
     if (this.state !== 'running') return;
     this.pauseReason = reason;
+    this._lastSec = 0; // don't backfill the paused time on resume
     this.recorder.event('stop');
     this._setState('paused');
   }
@@ -153,7 +158,8 @@ export class RideSession extends Emitter {
   }
 
   _stop() {
-    clearInterval(this._timer);
+    this._stopTicker();
+    this._offData();
     this.state = 'finished';
     this.devices.setFree();
     this.emit('state', this.state);
@@ -173,7 +179,9 @@ export class RideSession extends Emitter {
 
   _tick() {
     const now = performance.now();
-    const dt = Math.min((now - this._last) / 1000, 5);
+    if (this.state === 'finished') return;
+    // Cap protects against laptop sleep; normal throttling gaps are far below it.
+    const dt = Math.min((now - this._last) / 1000, 15);
     this._last = now;
     const m = this.devices.metrics();
     const hasTrainer = !!this.devices.trainer;
@@ -190,8 +198,11 @@ export class RideSession extends Emitter {
       this._updateSegment();
       const sec = Math.floor(Date.now() / 1000);
       if (sec !== this._lastSec) {
+        // Fill any seconds missed during a stall so the file has no holes.
+        const from = this._lastSec && sec - this._lastSec <= 15 ? this._lastSec + 1 : sec;
+        const sample = { ...m, target: this.targetWatts() };
+        for (let t = from; t <= sec; t++) this.recorder.sample(t, sample);
         this._lastSec = sec;
-        this.recorder.sample(sec, { ...m, target: this.targetWatts() });
       }
       this._countdown();
       if (now - this._draftAt > 30000) { this._draftAt = now; this.saveDraft(); }
