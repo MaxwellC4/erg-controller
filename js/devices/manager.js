@@ -78,6 +78,16 @@ export class DeviceManager extends Emitter {
   _ingest(source, d) {
     const now = performance.now();
     const set = (k, v) => { this._v[k] = v; this._t[k] = now; };
+    // Trainers occasionally send a single 0 W (or 0 rpm) packet mid-effort. Ignore a
+    // zero for up to 2 s while the other value shows the rider is clearly still pedaling.
+    const glitch = (k, other) => {
+      const z = `_zero_${k}`;
+      if (d[k] !== 0) { this[z] = null; return false; }
+      this[z] ??= now;
+      return now - this[z] < 2000 && (this._v[k] ?? 0) > 30 && (this._fresh(other) ?? 0) > 30;
+    };
+    if (glitch('power', 'cadence')) delete d.power;
+    if (glitch('cadence', 'power')) delete d.cadence;
     if (d.power != null) {
       set('power', d.power);
       this._powerHist.push([now, d.power]);

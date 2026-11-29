@@ -43,6 +43,12 @@ export function buildRide(rec, meta) {
     const end = k + 1 < rec.laps.length ? rec.laps[k + 1].index : n;
     return { start: l.index, end, label: l.label, stats: computeStats(rec.s, meta.ftp, l.index, end) };
   }).filter(l => l.end > l.start);
+  // A few seconds ridden after the workout ended (before pressing Finish) belong to the last lap.
+  if (laps.length > 1 && laps.at(-1).end - laps.at(-1).start < 15) {
+    const tail = laps.pop(), last = laps.at(-1);
+    last.end = tail.end;
+    last.stats = computeStats(rec.s, meta.ftp, last.start, last.end);
+  }
   return {
     id: `${rec.startTime}`,
     startTime: rec.startTime,
