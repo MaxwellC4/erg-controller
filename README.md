@@ -10,6 +10,11 @@ No virtual world, just clean intervals, Z2 rides and the numbers that matter.
 - **Multiple riders**, each with their own FTP and max HR; targets scale automatically
 - **Ride history** with NP / IF / TSS / kJ and per-interval laps; **.FIT export** for Strava, Garmin, intervals.icu
 - Import **.zwo / .erg / .mrc** workouts (e.g. exported from TrainerDay)
+- **Progress** (intervals.icu style): fitness (CTL, 42 d), fatigue (ATL, 7 d), form (TSB), ramp rate,
+  weekly TSS with optional target; per-rider starting CTL/ATL and LTHR in Settings
+- **Per-ride analysis:** aerobic decoupling (Pw:HR) of the main steady block, time in power and HR zones
+- **Manual activities** (commutes, outdoor rides) with TSS or an hrTSS estimate from average HR
+- **Full JSON backup** of riders, workouts, settings and all ride history
 - Auto start/pause, countdown beeps, screen wake lock, crash recovery of unsaved rides
 - Plain JavaScript modules, no build step, no framework: runs fine on a slow laptop
 
@@ -58,6 +63,11 @@ Durations: `1h`, `10m`, `30s`, `1m30s`, `4:00`. Repeats can be nested.
 
 The trainer is set to free (0 % grade) while paused, so restarting is never a wall of resistance.
 
+## Tests
+
+Open `tests/index.html` through the local server (`start.bat`, then http://localhost:8080/tests/).
+They cover CTL/ATL/TSB, weekly aggregation, decoupling, zones, manual activities, migration and backup.
+
 ## Architecture
 
 ```
@@ -68,6 +78,7 @@ js/
   workout/   parser (text format), model (expand repeats, targets, zones, TSS), library, importers
   ride/      session (ERG engine: clock, targets, auto pause, laps, drafts), recorder, stats
   export/    fit (FIT activity encoder)
+  analysis/  dates (Europe/Berlin days), load (CTL/ATL/TSB, weekly), decoupling, zones, manual
   ui/        dom helpers, charts, device panel, sound, views/ (ride, workouts, history, settings)
 ```
 

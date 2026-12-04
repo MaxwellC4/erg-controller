@@ -2,6 +2,7 @@
 import { h, guard, toast } from '../dom.js';
 import { uid, RIDER_DEFAULTS } from '../../core/store.js';
 import { download } from '../../core/format.js';
+import { makeBackup, parseBackup } from '../../core/backup.js';
 
 export function mountSettings(root, app) {
   const { store } = app;
@@ -52,8 +53,11 @@ export function mountSettings(root, app) {
     onchange: e => guard(async () => {
       const f = e.target.files[0];
       if (!f) return;
-      store.importBackup(JSON.parse(await f.text()));
-      toast('Backup restored');
+      const { settings, rides } = parseBackup(JSON.parse(await f.text())); // validate everything first
+      if (!confirm(`Restore riders, workouts and settings from this backup${rides.length ? ` and merge ${rides.length} rides into your history` : ''}? Current riders, workouts and settings are replaced; existing rides are kept.`)) return;
+      if (rides.length) await app.db.importRides(rides);
+      store.importBackup(settings);
+      toast(`Backup restored${rides.length ? ` · ${rides.length} rides merged` : ''}`);
       render();
     }),
   });
@@ -80,9 +84,16 @@ export function mountSettings(root, app) {
         num('smoothing', 'Power display smoothing (s)', 1, 10)),
       h('h2', { class: 'section' }, 'Backup'),
       h('div', { class: 'card' },
-        h('p', { class: 'muted' }, 'Riders, workouts and settings. Use this to move your setup to another device. Ride history stays on this device; export rides as .FIT from History.'),
+        h('p', { class: 'muted' }, 'Everything in one file: riders, workouts, settings and your full ride history (including manual activities). Browser storage can be cleared, so export now and then. Importing on another device (e.g. laptop ↔ phone) merges rides by id, so importing twice never duplicates.'),
         h('div', { class: 'row' },
-          h('button', { class: 'btn', onclick: () => download('erg-controller-backup.json', JSON.stringify(store.exportBackup(), null, 2), 'application/json') }, 'Export backup'),
+          h('button', {
+            class: 'btn', onclick: () => guard(async () => {
+              const rides = await app.db.exportRides();
+              const stamp = new Date().toISOString().slice(0, 10);
+              download(`erg-controller-backup-${stamp}.json`, JSON.stringify(makeBackup(store.exportBackup(), rides)), 'application/json');
+              toast(`Exported settings and ${rides.length} rides`);
+            }),
+          }, 'Export backup'),
           h('button', { class: 'btn', onclick: () => importInput.click() }, 'Import backup'),
           importInput)),
       h('p', { class: 'muted small' }, 'Keyboard during a ride: Space = start/pause, ↑/↓ = harder/easier, ←/→ = previous/next interval.')));

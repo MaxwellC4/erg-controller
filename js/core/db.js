@@ -81,3 +81,25 @@ export async function clearDraft() {
   t.objectStore('kv').delete('draft');
   return done(t);
 }
+
+// ---- backup ----
+// All rides with their samples, for the JSON backup.
+export async function exportRides() {
+  const db = await open();
+  const t = db.transaction(['rides', 'samples']);
+  const [rides, samples] = await Promise.all([req(t.objectStore('rides').getAll()), req(t.objectStore('samples').getAll())]);
+  const byId = new Map(samples.map(s => [s.id, s.samples]));
+  return rides.map(r => ({ ...r, samples: byId.get(r.id) ?? null }));
+}
+
+// Merge rides into the database by id (re-importing the same backup never duplicates).
+export async function importRides(rides) {
+  const db = await open();
+  const t = db.transaction(['rides', 'samples'], 'readwrite');
+  for (const ride of rides) {
+    const { samples, ...summary } = normalizeRide(ride);
+    t.objectStore('rides').put(summary);
+    if (samples) t.objectStore('samples').put({ id: ride.id, samples });
+  }
+  return done(t);
+}
