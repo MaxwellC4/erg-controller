@@ -4,6 +4,7 @@ import { localDay, berlinToUnix, localTime } from '../js/analysis/dates.js';
 import { loadSeries, weeklyLoad, tssByDay } from '../js/analysis/load.js';
 import { cleanHr, findSteadyBlock, decoupling, decouplingLabel } from '../js/analysis/decoupling.js';
 import { powerZoneTimes, hrTss } from '../js/analysis/zones.js';
+import { lthrFromTest } from '../js/analysis/lthr.js';
 
 // Fixture: two rides on Mon 5 Jan 2026 (Berlin), one on Wed 7 Jan, one on Wed 14 Jan.
 const ACTS = [
@@ -88,6 +89,22 @@ describe('decoupling', () => {
     const h = r.h.slice(); for (let i = 700; i < 3000; i += 97) h[i] = 90;
     near(decoupling({ p: r.p, h }, []).pct, 6.666667, '', 1e-3);
   });
+});
+
+describe('LTHR test', () => {
+  // 10 min warm-up, 30 min test (HR 150 for 10 min, then 168 for 20 min), 5 min cool-down
+  const p = [], hArr = [];
+  for (let i = 0; i < 2700; i++) {
+    p.push(i < 600 ? 150 : i < 2400 ? 235 : 120);
+    hArr.push(i < 600 ? 120 : i < 1200 ? 150 : i < 2400 ? 168 : 130);
+  }
+  const laps = [{ start: 0, end: 600, label: 'Warm-up' }, { start: 600, end: 2400, label: 'LTHR test' }, { start: 2400, end: 2700, label: 'Cool-down' }];
+  test('average HR of last 20 min of the test block', () => eq(lthrFromTest({ p, h: hArr }, laps, { ftp: 250 }).lthr, 168));
+  test('test power check', () => { const r = lthrFromTest({ p, h: hArr }, laps, { ftp: 250 }); near(r.avgPower, 235); eq(r.tooEasy, false); });
+  test('flags a too-easy test', () => eq(lthrFromTest({ p, h: hArr }, laps, { ftp: 300 }).tooEasy, true));
+  test('not a test ride → null', () => eq(lthrFromTest({ p, h: hArr }, [laps[0]], {}), null));
+  test('incomplete test block', () => eq(lthrFromTest({ p, h: hArr }, [{ start: 600, end: 1800, label: 'LTHR test' }], {}).lthr, undefined));
+  test('missing HR', () => eq(lthrFromTest({ p, h: hArr.map(() => null) }, laps, {}).lthr, undefined));
 });
 
 describe('zones', () => {

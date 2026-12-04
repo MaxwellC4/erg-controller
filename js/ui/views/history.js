@@ -5,6 +5,7 @@ import { encodeFit } from '../../export/fit.js';
 import { decoupling, cleanHr } from '../../analysis/decoupling.js';
 import { powerZoneTimes, hrZoneTimes } from '../../analysis/zones.js';
 import { buildManualActivity, parseDurationInput } from '../../analysis/manual.js';
+import { lthrFromTest } from '../../analysis/lthr.js';
 import { today, localDay, localTime } from '../../analysis/dates.js';
 
 export function mountHistory(root, app, params) {
@@ -176,7 +177,33 @@ async function mountDetail(root, app, id) {
           h('td', {}, k + 1), h('td', {}, l.label ?? ''), h('td', {}, fmtClock(l.stats.time)),
           h('td', {}, fmtNum(l.stats.avgPower)), h('td', {}, fmtNum(l.stats.maxPower)),
           h('td', {}, fmtNum(l.stats.avgHr)), h('td', {}, fmtNum(l.stats.avgCadence))))))) : null,
+    lthrCard(ride, app),
     ride.samples ? analysisCard(ride, app.store.state.riders.find(r => r.id === ride.riderId) ?? app.store.rider) : null));
+}
+
+function lthrCard(ride, app) {
+  const rider = app.store.state.riders.find(r => r.id === ride.riderId) ?? app.store.rider;
+  const res = ride.samples ? lthrFromTest(ride.samples, ride.laps, { maxHr: rider.maxHr || 220, ftp: ride.ftp }) : null;
+  if (!res) return null;
+  if (res.lthr == null) return h('div', { class: 'card lthr-card' }, h('h2', {}, 'LTHR test'), h('p', { class: 'warn' }, res.reason));
+  const status = h('span', { class: 'muted small' });
+  const apply = () => {
+    const latest = app.store.state.riders.find(r => r.id === rider.id) ?? rider;
+    app.store.upsertRider({ ...latest, lthr: res.lthr });
+    btn.remove();
+    status.textContent = `Saved as LTHR for ${latest.name}. HR zones and hrTSS now use ${res.lthr} bpm.`;
+    toast('LTHR updated');
+  };
+  const btn = rider.lthr === res.lthr ? null
+    : h('button', { class: 'btn primary', onclick: apply }, `Set as LTHR for ${rider.name}`);
+  return h('div', { class: 'card lthr-card' },
+    h('h2', {}, 'LTHR test result'),
+    h('div', { class: 'lthr-value' }, `${res.lthr}`, h('span', { class: 'muted' }, ' bpm')),
+    h('p', { class: 'muted small' },
+      `Average heart rate over the last 20 minutes of the 30-minute test, at ${Math.round(res.avgPower)} W average (${Math.round((res.avgPower / ride.ftp) * 100)}% FTP). `,
+      rider.lthr ? `Current LTHR: ${rider.lthr} bpm.` : 'No LTHR set yet.'),
+    res.tooEasy ? h('p', { class: 'warn small' }, 'The test averaged under 90% of FTP, so it was probably below threshold and this LTHR is likely too low. Next time push the + button early to the hardest pace you can hold.') : null,
+    h('div', { class: 'row' }, btn, status));
 }
 
 const DEC_COLORS = { good: 'var(--z3)', moderate: 'var(--z4)', high: 'var(--z6)' };

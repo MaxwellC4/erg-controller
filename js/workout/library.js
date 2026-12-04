@@ -35,6 +35,11 @@ const BUILTIN = [
     source: `10m 45-70% "Warm-up"\n2x [\n  10x [ 40s 125% "On", 20s 50% "Off" ]\n  6m 50% "Recover"\n]\n6m 50-40% "Cool-down"`,
   },
   {
+    id: 'b-lthr', name: 'LTHR Test (30 min)',
+    description: 'Finds your threshold heart rate. The 30-minute test starts at 95% FTP: in the first minutes press + / − to reach the hardest pace you can hold for the full 30 minutes, then keep it. Your LTHR (average HR over the last 20 minutes) is shown on the ride page afterwards. Wet your HR strap before starting.',
+    source: `15m 45-75% "Warm-up"\n3m 100% "Opener"\n5m 50% "Easy"\n30m 95% "LTHR test"\n10m 55-40% "Cool-down"`,
+  },
+  {
     id: 'b-ramp', name: 'Ramp Test (to failure)', description: 'Continuous ramp. Stop when you can no longer hold the target. Estimated FTP ≈ 75% of your best 1-minute power.',
     source: `5m 40-50% "Warm-up"\n30m 50-170% "Ramp – go until failure"\n5m 40% "Cool-down"`,
   },
