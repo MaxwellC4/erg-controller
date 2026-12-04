@@ -11,11 +11,12 @@ import { mountRide } from './ui/views/ride.js';
 import { mountWorkouts } from './ui/views/workouts.js';
 import { mountHistory } from './ui/views/history.js';
 import { mountSettings } from './ui/views/settings.js';
+import { mountProgress } from './ui/views/progress.js';
 
 const store = new Store();
 const devices = new DeviceManager(store);
 
-const ROUTES = { ride: mountRide, workouts: mountWorkouts, history: mountHistory, settings: mountSettings };
+const ROUTES = { ride: mountRide, workouts: mountWorkouts, history: mountHistory, progress: mountProgress, settings: mountSettings };
 
 const app = {
   store, devices, db,
@@ -57,7 +58,7 @@ window.addEventListener('beforeunload', e => {
 // ---------------------------------------------------------------- shell
 const viewEl = document.getElementById('view');
 const nav = h('nav', { class: 'nav' },
-  [['ride', 'Ride'], ['workouts', 'Workouts'], ['history', 'History'], ['settings', 'Settings']]
+  [['ride', 'Ride'], ['workouts', 'Workouts'], ['history', 'History'], ['progress', 'Progress'], ['settings', 'Settings']]
     .map(([k, label]) => h('a', { href: `#/${k}`, 'data-route': k }, label)));
 
 const riderSelect = h('select', { class: 'rider-select', title: 'Active rider', onchange: e => store.setActiveRider(e.target.value) });
@@ -88,7 +89,7 @@ function render() {
 }
 window.addEventListener('hashchange', render);
 // Re-render the current page when the active rider changes (FTP affects previews).
-store.on('change', () => { if (!app.session && /^#\/(ride|workouts)?$/.test(location.hash || '#/')) render(); });
+store.on('change', () => { if (!app.session && /^#\/(ride|workouts|progress)?$/.test(location.hash || '#/')) render(); });
 
 // ---------------------------------------------------------------- startup
 async function recoverDraft() {

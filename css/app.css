@@ -179,7 +179,8 @@ body.riding main { max-width: none; }
   .tiles-main { grid-template-columns: 1fr 1fr; }
   .tiles-main .tile:first-child { grid-column: 1 / -1; }
   .tiles-sub { grid-template-columns: 1fr 1fr; }
-  .nav a { padding: 6px 7px; }
+  .nav a { padding: 6px 6px; font-size: 14px; }
+  .nav { gap: 0; }
   .pills { display: none; }
   .top { gap: 6px 10px; flex-wrap: wrap; }
   .top-right { flex-basis: 100%; }
@@ -203,6 +204,33 @@ table.laps { width: 100%; border-collapse: collapse; font-variant-numeric: tabul
 .laps th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
 .laps td { padding: 6px 8px; border-bottom: 1px solid var(--border); }
 @media (max-width: 600px) { .hide-sm { display: none; } .cols { gap: 10px; } }
+
+/* ---------- progress ---------- */
+:root { --ctl: #4cc2ff; --atl: #d68cff; }
+.big-stats .stat-v { font-size: 30px; }
+.k-ctl { color: var(--ctl); }
+.k-atl { color: var(--atl); }
+.chart-box { position: relative; }
+.load-chart { width: 100%; height: auto; display: block; overflow: visible; touch-action: pan-y; }
+.load-chart .grid { stroke: var(--border); stroke-width: 1; }
+.load-chart .grid.zero { stroke: #3a414c; }
+.load-chart .axis { fill: var(--muted); font-size: 11px; font-family: var(--font); }
+.load-chart .axis.val { fill: var(--text); font-size: 10.5px; }
+.load-chart .axis.target { fill: var(--warn); }
+.ctl-line { fill: none; stroke: var(--ctl); stroke-width: 2.2; stroke-linejoin: round; }
+.atl-line { fill: none; stroke: var(--atl); stroke-width: 1.6; stroke-linejoin: round; opacity: .85; }
+.tsb-bar { opacity: .75; }
+.chart-cursor { stroke: rgba(255, 255, 255, .5); stroke-width: 1; }
+.chart-tip { display: none; position: absolute; top: 4px; padding: 8px 10px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; font-size: 12.5px; pointer-events: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.week-bar { fill: var(--z2); opacity: .8; }
+.week-bar.met { fill: var(--z3); }
+.target-line { stroke: var(--warn); stroke-dasharray: 6 4; stroke-width: 1.5; }
+.lg-ctl::before { background: var(--ctl); }
+.lg-atl::before { background: var(--atl); }
+.lg-tsb::before { background: var(--z3); }
+.small-seg .seg-btn { height: 32px; padding: 0 10px; font-size: 13px; }
+.laps td.ok { color: var(--z3); }
+.table-card { overflow-x: auto; }
 
 /* ---------- settings ---------- */
 .rider { display: flex; flex-direction: column; gap: 12px; }
