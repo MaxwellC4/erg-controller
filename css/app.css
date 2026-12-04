@@ -207,7 +207,7 @@ table.laps { width: 100%; border-collapse: collapse; font-variant-numeric: tabul
 /* ---------- settings ---------- */
 .rider { display: flex; flex-direction: column; gap: 12px; }
 .rider.active { border-color: rgba(76, 194, 255, .5); }
-.rider-fields { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 10px; }
+.rider-fields { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 @media (max-width: 600px) { .rider-fields { grid-template-columns: 1fr 1fr; } }
 
 /* ---------- misc ---------- */

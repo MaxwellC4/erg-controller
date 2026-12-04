@@ -3,7 +3,10 @@
 import { Emitter } from './emitter.js';
 
 const KEY = 'ergc.state';
-const SCHEMA = 1;
+const SCHEMA = 2;
+
+// Per-rider training-load fields (added in schema 2).
+export const RIDER_DEFAULTS = { lthr: null, initialCtl: 0, initialAtl: 0, weeklyTssTarget: null };
 
 export const uid = () =>
   Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-5);
@@ -18,7 +21,7 @@ export const DEFAULT_SETTINGS = {
 };
 
 function defaults() {
-  const rider = { id: uid(), name: 'Me', ftp: 250, maxHr: 190, weight: 75 };
+  const rider = { id: uid(), name: 'Me', ftp: 250, maxHr: 190, weight: 75, ...RIDER_DEFAULTS };
   return {
     schema: SCHEMA,
     riders: [rider],
@@ -31,10 +34,12 @@ function defaults() {
 }
 
 // Upgrade older saved state. Add a step here whenever SCHEMA is bumped.
-function migrate(saved) {
+export function migrate(saved) {
   const d = defaults();
   const s = { ...d, ...saved, settings: { ...d.settings, ...(saved.settings || {}) } };
   if (!Array.isArray(s.riders) || !s.riders.length) { s.riders = d.riders; s.activeRiderId = d.activeRiderId; }
+  // 1 -> 2: riders gain LTHR, initial CTL/ATL and weekly TSS target.
+  if ((saved.schema ?? 1) < 2) s.riders = s.riders.map(r => ({ ...RIDER_DEFAULTS, ...r }));
   s.schema = SCHEMA;
   return s;
 }

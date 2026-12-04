@@ -22,19 +22,26 @@ function open() {
 const req = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 const done = t => new Promise((res, rej) => { t.oncomplete = () => res(); t.onerror = t.onabort = () => rej(t.error); });
 
+// Rides saved before the training-load features lack these fields; fill defaults on read
+// so no stored data has to be rewritten.
+//   source:    'recorded' (from the trainer) | 'manual' (entered by hand, no samples)
+//   tssSource: 'power' | 'hr-estimate' | 'manual'
+export const normalizeRide = r => (r ? { source: 'recorded', tssSource: 'power', ...r } : r);
+
 export async function saveRide(ride) {
   const db = await open();
   const { samples, ...summary } = ride;
   const t = db.transaction(['rides', 'samples'], 'readwrite');
   t.objectStore('rides').put(summary);
-  t.objectStore('samples').put({ id: ride.id, samples });
+  if (samples) t.objectStore('samples').put({ id: ride.id, samples });
+  else t.objectStore('samples').delete(ride.id);
   return done(t);
 }
 
 export async function listRides() {
   const db = await open();
   const all = await req(db.transaction('rides').objectStore('rides').getAll());
-  return all.sort((a, b) => b.startTime - a.startTime);
+  return all.map(normalizeRide).sort((a, b) => b.startTime - a.startTime);
 }
 
 export async function getRide(id) {
@@ -44,7 +51,7 @@ export async function getRide(id) {
     req(t.objectStore('rides').get(id)),
     req(t.objectStore('samples').get(id)),
   ]);
-  return summary ? { ...summary, samples: s?.samples } : null;
+  return summary ? normalizeRide({ ...summary, samples: s?.samples }) : null;
 }
 
 export async function deleteRide(id) {

@@ -1,6 +1,6 @@
 // Riders (FTP per person), preferences, backup.
 import { h, guard, toast } from '../dom.js';
-import { uid } from '../../core/store.js';
+import { uid, RIDER_DEFAULTS } from '../../core/store.js';
 import { download } from '../../core/format.js';
 
 export function mountSettings(root, app) {
@@ -12,15 +12,21 @@ export function mountSettings(root, app) {
       h('input', {
         type, value: r[key] ?? '', min: type === 'number' ? 0 : null,
         onchange: e => {
-          const v = type === 'number' ? Math.round(+e.target.value) || null : e.target.value.trim();
-          if (key === 'ftp' && (!v || v < 50)) { toast('FTP must be at least 50 W', 'error'); e.target.value = r.ftp; return; }
-          store.upsertRider({ ...r, [key]: v });
+          const raw = e.target.value.trim();
+          const v = type === 'number' ? (raw === '' ? null : Math.round(+raw)) : raw;
+          const latest = store.state.riders.find(x => x.id === r.id) ?? r; // never save a stale copy
+          if (key === 'ftp' && (!v || v < 50)) { toast('FTP must be at least 50 W', 'error'); e.target.value = latest.ftp; return; }
+          store.upsertRider({ ...latest, [key]: v });
           toast('Saved');
         },
       }));
     return h('div', { class: `card rider ${active ? 'active' : ''}` },
       h('div', { class: 'rider-fields' },
         field('name', 'Name', 'text'), field('ftp', 'FTP (W)'), field('maxHr', 'Max HR'), field('weight', 'Weight (kg)')),
+      h('div', { class: 'muted small' }, 'Training load'),
+      h('div', { class: 'rider-fields' },
+        field('lthr', 'LTHR (bpm)'), field('weeklyTssTarget', 'Weekly TSS target'),
+        field('initialCtl', 'Starting CTL'), field('initialAtl', 'Starting ATL')),
       h('div', { class: 'row' },
         active ? h('span', { class: 'badge' }, 'Active rider')
           : h('button', { class: 'btn small', onclick: () => { store.setActiveRider(r.id); render(); } }, 'Make active'),
@@ -59,7 +65,7 @@ export function mountSettings(root, app) {
         h('h2', { class: 'section' }, 'Riders'),
         h('button', {
           class: 'btn small', onclick: () => {
-            store.upsertRider({ id: uid(), name: 'New rider', ftp: 200, maxHr: 185, weight: 70 });
+            store.upsertRider({ id: uid(), name: 'New rider', ftp: 200, maxHr: 185, weight: 70, ...RIDER_DEFAULTS });
             render();
           },
         }, 'Add rider')),

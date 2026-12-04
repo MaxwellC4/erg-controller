@@ -54,6 +54,8 @@ export function buildRide(rec, meta) {
     startTime: rec.startTime,
     endTime: n ? rec.s.t[n - 1] : rec.startTime,
     name: meta.name,
+    source: 'recorded',
+    tssSource: 'power',
     workoutId: meta.workoutId ?? null,
     riderId: meta.riderId,
     riderName: meta.riderName,
