@@ -258,3 +258,9 @@ table.laps { width: 100%; border-collapse: collapse; font-variant-numeric: tabul
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast.error { border-color: var(--danger); color: #ffd0d0; }
 .recover { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; padding: 10px 16px; background: #2a2212; color: var(--warn); }
+
+/* ---------- manual activities ---------- */
+.tag { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; vertical-align: middle; background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+.page.narrow { max-width: 560px; }
+.form-grid { display: flex; flex-direction: column; gap: 14px; }
+.form-grid .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

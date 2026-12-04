@@ -20,3 +20,29 @@ export function weekStart(n) {
 }
 
 export const today = () => localDay(Date.now() / 1000);
+
+const wallFmt = new Intl.DateTimeFormat('en-US', {
+  timeZone: TIME_ZONE, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+});
+
+// Berlin wall-clock time of a unix timestamp, expressed as if it were UTC (to measure the offset).
+function wallAsUtc(unixSec) {
+  const p = Object.fromEntries(wallFmt.formatToParts(new Date(unixSec * 1000)).map(x => [x.type, x.value]));
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) / 1000;
+}
+
+// 'YYYY-MM-DD' + 'HH:MM' in Berlin local time -> unix seconds (handles CET/CEST).
+export function berlinToUnix(day, time = '12:00') {
+  const [y, m, d] = day.split('-').map(Number);
+  const [hh, mm] = time.split(':').map(Number);
+  const guess = Date.UTC(y, m - 1, d, hh, mm) / 1000;
+  let t = guess - (wallAsUtc(guess) - guess);
+  t = guess - (wallAsUtc(t) - t); // second pass for times near a DST switch
+  return t;
+}
+
+// unix seconds -> 'HH:MM' Berlin
+export function localTime(unixSec) {
+  const p = Object.fromEntries(wallFmt.formatToParts(new Date(unixSec * 1000)).map(x => [x.type, x.value]));
+  return `${p.hour}:${p.minute}`;
+}

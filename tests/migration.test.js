@@ -1,6 +1,29 @@
 import { describe, test, eq } from './harness.js';
 import { migrate } from '../js/core/store.js';
 import { normalizeRide } from '../js/core/db.js';
+import { buildManualActivity, parseDurationInput } from '../js/analysis/manual.js';
+
+describe('manual activities', () => {
+  const rider = { id: 'a', name: 'Max', ftp: 240, lthr: 170 };
+  test('duration input', () => { eq(parseDurationInput('1:30'), 5400); eq(parseDurationInput('45'), 2700); eq(parseDurationInput('x'), null); });
+  test('TSS given → manual', () => {
+    const a = buildManualActivity({ name: 'Commute', day: '2026-01-05', time: '08:00', duration: 1800, tss: 25, rider });
+    eq(a.tssSource, 'manual'); eq(a.stats.tss, 25); eq(a.startTime, 1767596400); eq(a.source, 'manual');
+  });
+  test('only HR → hrTSS estimate', () => {
+    const a = buildManualActivity({ day: '2026-01-05', duration: 3600, avgHr: 150, rider });
+    eq(a.tssSource, 'hr-estimate'); eq(a.stats.tss, 77.9); // 1 h × (150/170)² × 100 = 77.85
+  });
+  test('HR without LTHR is rejected', () => {
+    let msg = '';
+    try { buildManualActivity({ day: '2026-01-05', duration: 3600, avgHr: 150, rider: { ...rider, lthr: null } }); } catch (e) { msg = e.message; }
+    eq(msg.includes('LTHR'), true);
+  });
+  test('neither TSS nor HR is rejected', () => {
+    let msg = ''; try { buildManualActivity({ day: '2026-01-05', duration: 3600, rider }); } catch (e) { msg = e.message; }
+    eq(msg.includes('TSS'), true);
+  });
+});
 
 describe('migration', () => {
   const v1 = {

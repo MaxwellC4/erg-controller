@@ -4,8 +4,11 @@ import { fmtClock, fmtDate, fmtNum, download } from '../../core/format.js';
 import { encodeFit } from '../../export/fit.js';
 import { decoupling, cleanHr } from '../../analysis/decoupling.js';
 import { powerZoneTimes, hrZoneTimes } from '../../analysis/zones.js';
+import { buildManualActivity, parseDurationInput } from '../../analysis/manual.js';
+import { today, localDay, localTime } from '../../analysis/dates.js';
 
 export function mountHistory(root, app, params) {
+  if (params.id === 'new') return mountManualForm(root, app, params.query.get('edit'));
   if (params.id) return mountDetail(root, app, params.id);
   return mountList(root, app);
 }
@@ -21,23 +24,99 @@ async function downloadFit(app, id) {
 async function mountList(root, app) {
   root.replaceChildren(h('div', { class: 'page' }, h('h1', {}, 'History'), h('p', { class: 'muted' }, 'Loading…')));
   const rides = await app.db.listRides();
-  const totals = rides.reduce((a, r) => ({ time: a.time + r.stats.time, tss: a.tss + (r.stats.tss ?? 0), kj: a.kj + r.stats.kj }), { time: 0, tss: 0, kj: 0 });
+  const totals = rides.reduce((a, r) => ({ time: a.time + (r.stats.time ?? 0), tss: a.tss + (r.stats.tss ?? 0), kj: a.kj + (r.stats.kj ?? 0) }), { time: 0, tss: 0, kj: 0 });
   root.replaceChildren(h('div', { class: 'page' },
-    h('h1', {}, 'History'),
+    h('div', { class: 'page-head' },
+      h('h1', {}, 'History'),
+      h('a', { class: 'btn', href: '#/history/new' }, '+ Add activity')),
     rides.length ? h('div', { class: 'stats-row' },
       stat('Rides', rides.length), stat('Time', fmtClock(totals.time)), stat('TSS', fmtNum(totals.tss)), stat('kJ', fmtNum(totals.kj))) : null,
     rides.length
       ? h('div', { class: 'list' }, rides.map(r => h('a', { class: 'list-row', href: `#/history/${r.id}` },
           h('div', { class: 'grow' },
-            h('div', { class: 'strong' }, r.name),
+            h('div', { class: 'strong' }, r.name, r.source === 'manual' ? h('span', { class: 'tag' }, 'manual') : null),
             h('div', { class: 'muted small' }, `${fmtDate(r.startTime)} · ${r.riderName}`)),
           h('div', { class: 'cols' },
             h('span', {}, fmtClock(r.stats.time)),
-            h('span', {}, `${fmtNum(r.stats.avgPower)} W`),
-            h('span', { class: 'hide-sm' }, `NP ${fmtNum(r.stats.np)}`),
-            h('span', {}, `TSS ${fmtNum(r.stats.tss)}`),
+            h('span', {}, r.stats.avgPower != null ? `${fmtNum(r.stats.avgPower)} W` : '–'),
+            h('span', { class: 'hide-sm' }, r.stats.np != null ? `NP ${fmtNum(r.stats.np)}` : ''),
+            h('span', {}, `TSS ${fmtNum(r.stats.tss)}${r.tssSource === 'hr-estimate' ? '*' : ''}`),
             h('span', { class: 'hide-sm' }, r.stats.avgHr ? `${fmtNum(r.stats.avgHr)} bpm` : '')))))
-      : h('p', { class: 'muted' }, 'No rides yet.')));
+      : h('p', { class: 'muted' }, 'No rides yet.'),
+    rides.some(r => r.tssSource === 'hr-estimate') ? h('p', { class: 'muted small' }, '* TSS estimated from heart rate (hrTSS).') : null));
+}
+
+function mountManualForm(root, app, editId) {
+  const field = (label, input, hint) => h('label', { class: 'field' }, h('span', {}, label), input, hint ? h('span', { class: 'muted small' }, hint) : null);
+  const name = h('input', { type: 'text', value: 'Outdoor ride', placeholder: 'Name' });
+  const day = h('input', { type: 'date', value: today(), max: today() });
+  const time = h('input', { type: 'time', value: '12:00' });
+  const dur = h('input', { type: 'text', placeholder: '1:30', inputmode: 'numeric' });
+  const tss = h('input', { type: 'number', min: 0, placeholder: 'e.g. 60' });
+  const hr = h('input', { type: 'number', min: 40, max: 230, placeholder: 'e.g. 135' });
+  let existing = null;
+
+  const save = () => guard(async () => {
+    const rider = existing ? (app.store.state.riders.find(r => r.id === existing.riderId) ?? app.store.rider) : app.store.rider;
+    const act = buildManualActivity({
+      id: existing?.id, name: name.value, day: day.value, time: time.value,
+      duration: parseDurationInput(dur.value), tss: +tss.value || null, avgHr: +hr.value || null, rider,
+    });
+    await app.db.saveRide(act);
+    toast(act.tssSource === 'hr-estimate' ? `Saved · estimated hrTSS ${Math.round(act.stats.tss)}` : 'Saved');
+    app.navigate(`#/history/${act.id}`);
+  });
+
+  const render = () => root.replaceChildren(h('div', { class: 'page narrow' },
+    h('div', { class: 'page-head' }, h('a', { class: 'btn ghost', href: '#/history' }, '← History')),
+    h('h1', {}, existing ? 'Edit activity' : 'Add activity'),
+    h('p', { class: 'muted' }, `For commutes and outdoor rides without power. Counts toward ${app.store.rider.name}'s fitness and fatigue.`),
+    h('div', { class: 'card form-grid' },
+      field('Name', name),
+      h('div', { class: 'two' }, field('Date', day), field('Start time', time)),
+      field('Duration', dur, 'h:mm, or minutes'),
+      h('div', { class: 'two' },
+        field('TSS', tss, 'if you know it'),
+        field('Avg heart rate', hr, app.store.rider.lthr ? `used for hrTSS (LTHR ${app.store.rider.lthr}) if TSS is empty` : 'needs LTHR in Settings for an estimate')),
+      h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: save }, 'Save')))));
+
+  if (editId) {
+    app.db.getRide(editId).then(r => {
+      if (!r || r.source !== 'manual') { app.navigate('#/history'); return; }
+      existing = r;
+      name.value = r.name; day.value = localDay(r.startTime); time.value = localTime(r.startTime);
+      dur.value = `${Math.floor(r.stats.time / 3600)}:${String(Math.round((r.stats.time % 3600) / 60)).padStart(2, '0')}`;
+      if (r.tssSource === 'manual') tss.value = r.stats.tss; // an hrTSS estimate is recomputed from HR on save
+      hr.value = r.stats.avgHr ?? '';
+      render();
+    });
+  }
+  render();
+}
+
+function manualDetail(root, app, ride) {
+  const st = ride.stats;
+  root.replaceChildren(h('div', { class: 'page' },
+    h('div', { class: 'page-head' },
+      h('a', { class: 'btn ghost', href: '#/history' }, '← History'),
+      h('div', { class: 'row' },
+        h('button', {
+          class: 'btn ghost danger', onclick: () => guard(async () => {
+            if (!confirm('Delete this activity permanently?')) return;
+            await app.db.deleteRide(ride.id);
+            toast('Activity deleted');
+            app.navigate('#/history');
+          }),
+        }, 'Delete'),
+        h('a', { class: 'btn', href: `#/history/new?edit=${encodeURIComponent(ride.id)}` }, 'Edit'))),
+    h('h1', {}, ride.name, h('span', { class: 'tag' }, 'manual')),
+    h('p', { class: 'muted' }, `${fmtDate(ride.startTime)} · ${ride.riderName}`),
+    h('div', { class: 'stats-row' },
+      stat('Time', fmtClock(st.time)),
+      stat(ride.tssSource === 'hr-estimate' ? 'hrTSS (estimate)' : 'TSS', fmtNum(st.tss)),
+      st.avgHr ? stat('Avg HR', fmtNum(st.avgHr)) : null),
+    ride.tssSource === 'hr-estimate'
+      ? h('p', { class: 'muted small' }, `Estimated as hours × (avg HR / LTHR)² × 100 with LTHR ${st.lthr ?? '?'}.`) : null));
 }
 
 function powerChart(ride) {
@@ -65,6 +144,7 @@ function powerChart(ride) {
 async function mountDetail(root, app, id) {
   const ride = await app.db.getRide(id);
   if (!ride) { root.replaceChildren(h('div', { class: 'page' }, h('p', {}, 'Ride not found.'))); return; }
+  if (ride.source === 'manual' || !ride.samples) return manualDetail(root, app, ride);
   const st = ride.stats;
   root.replaceChildren(h('div', { class: 'page' },
     h('div', { class: 'page-head' },

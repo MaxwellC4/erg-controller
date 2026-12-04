@@ -1,6 +1,6 @@
 // Expected values were computed independently (Python) from the formulas in the spec.
 import { describe, test, eq, near } from './harness.js';
-import { localDay } from '../js/analysis/dates.js';
+import { localDay, berlinToUnix, localTime } from '../js/analysis/dates.js';
 import { loadSeries, weeklyLoad, tssByDay } from '../js/analysis/load.js';
 import { cleanHr, findSteadyBlock, decoupling, decouplingLabel } from '../js/analysis/decoupling.js';
 import { powerZoneTimes, hrTss } from '../js/analysis/zones.js';
@@ -18,6 +18,10 @@ describe('dates', () => {
   test('assigns to Berlin day, not UTC (winter, DST start night)', () => eq(localDay(1774740600), '2026-03-29'));
   test('summer time after 22:00 UTC is next day', () => eq(localDay(1782945000), '2026-07-02'));
   test('summer time before 22:00 UTC is same day', () => eq(localDay(1782941400), '2026-07-01'));
+  test('Berlin local → unix (summer)', () => eq(berlinToUnix('2026-07-02', '00:30'), 1782945000));
+  test('Berlin local → unix (DST start night)', () => eq(berlinToUnix('2026-03-29', '00:30'), 1774740600));
+  test('Berlin local → unix (winter)', () => eq(berlinToUnix('2026-01-05', '08:00'), 1767596400));
+  test('localTime round trip', () => eq(localTime(berlinToUnix('2026-10-25', '18:45')), '18:45'));
 });
 
 describe('CTL / ATL / TSB', () => {
