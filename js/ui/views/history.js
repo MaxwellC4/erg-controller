@@ -2,6 +2,8 @@
 import { h, s as svg, guard, toast, stat } from '../dom.js';
 import { fmtClock, fmtDate, fmtNum, download } from '../../core/format.js';
 import { encodeFit } from '../../export/fit.js';
+import { decoupling, cleanHr } from '../../analysis/decoupling.js';
+import { powerZoneTimes, hrZoneTimes } from '../../analysis/zones.js';
 
 export function mountHistory(root, app, params) {
   if (params.id) return mountDetail(root, app, params.id);
@@ -93,5 +95,51 @@ async function mountDetail(root, app, id) {
         h('tbody', {}, ride.laps.map((l, k) => h('tr', {},
           h('td', {}, k + 1), h('td', {}, l.label ?? ''), h('td', {}, fmtClock(l.stats.time)),
           h('td', {}, fmtNum(l.stats.avgPower)), h('td', {}, fmtNum(l.stats.maxPower)),
-          h('td', {}, fmtNum(l.stats.avgHr)), h('td', {}, fmtNum(l.stats.avgCadence))))))) : null));
+          h('td', {}, fmtNum(l.stats.avgHr)), h('td', {}, fmtNum(l.stats.avgCadence))))))) : null,
+    ride.samples ? analysisCard(ride, app.store.state.riders.find(r => r.id === ride.riderId) ?? app.store.rider) : null));
+}
+
+const DEC_COLORS = { good: 'var(--z3)', moderate: 'var(--z4)', high: 'var(--z6)' };
+
+function zoneBars(zones, colorFor) {
+  const total = zones.reduce((a, z) => a + z.seconds, 0) || 1;
+  return h('div', { class: 'zone-bars' }, zones.map((z, i) => {
+    const pct = (z.seconds / total) * 100;
+    return h('div', { class: 'zone-row' },
+      h('span', { class: 'zone-name' }, z.name),
+      h('span', { class: 'zone-track' }, h('span', { class: 'zone-fill', style: { width: `${pct}%`, background: colorFor(i) } })),
+      h('span', { class: 'zone-time' }, z.seconds ? fmtClock(z.seconds) : '–'),
+      h('span', { class: 'zone-pct muted' }, `${Math.round(pct)}%`));
+  }));
+}
+
+function analysisCard(ride, rider) {
+  const { p, h: hrRaw } = ride.samples;
+  const dec = decoupling(ride.samples, ride.laps, { maxHr: rider.maxHr || 220 });
+  const hr = cleanHr(hrRaw, { maxHr: rider.maxHr || 220 });
+  const removed = hrRaw.filter(v => v != null).length - hr.filter(v => v != null).length;
+  const hasHr = hr.some(v => v != null);
+  const hz = hasHr ? hrZoneTimes(hr, { lthr: rider.lthr, maxHr: rider.maxHr }) : null;
+  const powerColors = ['var(--z1)', 'var(--z2)', 'var(--z3)', 'var(--z4)', 'var(--z5)', 'var(--z6)', '#b91c1c'];
+  const hrColors = ['var(--z1)', 'var(--z2)', 'var(--z3)', 'var(--z4)', 'var(--z6)'];
+
+  return h('div', { class: 'card' },
+    h('h2', {}, 'Analysis'),
+    h('div', { class: 'decoupling' },
+      h('div', { class: 'muted small' }, 'Aerobic decoupling (Pw:HR)'),
+      dec.pct != null
+        ? h('div', {},
+            h('span', { class: 'dec-value', style: { color: DEC_COLORS[dec.label] } }, `${dec.pct.toFixed(1)}%`),
+            h('span', { class: 'badge', style: { color: DEC_COLORS[dec.label] } }, dec.label),
+            h('div', { class: 'muted small' },
+              `Steady block ${fmtClock(dec.start)}–${fmtClock(dec.end)} (${fmtClock(dec.end - dec.start)}), `,
+              `power/HR ${dec.r1.toFixed(2)} → ${dec.r2.toFixed(2)}. Below 5% good, 5–8% moderate, above 8% high.`))
+        : h('div', { class: 'muted' }, dec.reason)),
+    h('div', { class: 'zones-grid' },
+      h('div', {}, h('h3', {}, `Power zones · FTP ${ride.ftp} W`), zoneBars(powerZoneTimes(p, ride.ftp), i => powerColors[i])),
+      hz ? h('div', {}, h('h3', {}, `Heart-rate zones · ${hz.basis === 'LTHR' ? `LTHR ${rider.lthr}` : `max HR ${rider.maxHr}`}`),
+        zoneBars(hz.zones, i => hrColors[i]),
+        removed ? h('div', { class: 'muted small' }, `${removed} implausible HR samples ignored (dropouts/spikes).`) : null,
+        hz.basis !== 'LTHR' ? h('div', { class: 'muted small' }, 'Set your LTHR in Settings for threshold-based HR zones.') : null)
+        : h('div', { class: 'muted' }, 'No heart-rate data.')));
 }
