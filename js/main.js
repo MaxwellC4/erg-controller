@@ -83,7 +83,11 @@ function render() {
   cleanup = null;
   nav.querySelectorAll('a').forEach(a => a.classList.toggle('active', a.dataset.route === (ROUTES[route] ? route : 'ride')));
   document.body.classList.toggle('riding', !!app.session && route === 'ride');
-  const result = mount(viewEl, app, { id: id ? decodeURIComponent(id) : null, query: new URLSearchParams(query) });
+  // Fresh container per render: a slow async mount of a previous page then writes into a
+  // detached element instead of overwriting the page that is now shown.
+  const host = document.createElement('div');
+  viewEl.replaceChildren(host);
+  const result = mount(host, app, { id: id ? decodeURIComponent(id) : null, query: new URLSearchParams(query) });
   if (typeof result === 'function') cleanup = result;
   window.scrollTo(0, 0);
 }
