@@ -266,3 +266,13 @@ table.laps { width: 100%; border-collapse: collapse; font-variant-numeric: tabul
 .form-grid .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .lthr-card { border-color: rgba(76, 194, 255, .45); }
 .lthr-value { font-size: 40px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; margin-bottom: 6px; }
+
+/* ---------- VO2max ---------- */
+.pm { font-size: .55em; font-weight: 500; }
+.up { color: var(--z3); }
+.down { color: var(--z5); }
+.vo2-chart .est-dot { fill: var(--z2); }
+.vo2-chart .est-bar { stroke: var(--z2); stroke-width: 1; opacity: .5; }
+.vo2-chart .trend-line { fill: none; stroke: var(--z4); stroke-width: 2.2; stroke-linejoin: round; }
+.lg-est::before { background: var(--z2); }
+.lg-trend::before { background: var(--z4); }

@@ -6,6 +6,7 @@ import { decoupling, cleanHr } from '../../analysis/decoupling.js';
 import { powerZoneTimes, hrZoneTimes } from '../../analysis/zones.js';
 import { buildManualActivity, parseDurationInput } from '../../analysis/manual.js';
 import { lthrFromTest } from '../../analysis/lthr.js';
+import { getVo2History, vo2Params } from '../../analysis/vo2service.js';
 import { today, localDay, localTime } from '../../analysis/dates.js';
 
 export function mountHistory(root, app, params) {
@@ -178,7 +179,43 @@ async function mountDetail(root, app, id) {
           h('td', {}, fmtNum(l.stats.avgPower)), h('td', {}, fmtNum(l.stats.maxPower)),
           h('td', {}, fmtNum(l.stats.avgHr)), h('td', {}, fmtNum(l.stats.avgCadence))))))) : null,
     lthrCard(ride, app),
+    vo2Card(ride, app),
     ride.samples ? analysisCard(ride, app.store.state.riders.find(r => r.id === ride.riderId) ?? app.store.rider) : null));
+}
+
+const DRIFT_TEXT = { fitted: 'fitted on this ride', 'previous rides': 'median of earlier steady rides', default: 'default' };
+
+// VO2max for this ride: estimate ± se, trend after this ride and change vs. the trend before it.
+function vo2Card(ride, app) {
+  if (!ride.samples) return null;
+  const rider = app.store.state.riders.find(r => r.id === ride.riderId) ?? app.store.rider;
+  const body = h('div', { class: 'muted small' }, 'Calculating…');
+  const card = h('div', { class: 'card' }, h('h2', {}, 'VO2max estimate'), body);
+  getVo2History(app.db, rider).then(items => {
+    const it = items.find(i => i.rideId === ride.id);
+    if (!it) { body.textContent = 'Not available for this ride.'; return; }
+    const pr = vo2Params(rider);
+    const basis = `Weight ${pr.weight} kg · HR rest ${pr.hrRest} / max ${pr.hrMax} (Settings).`;
+    if (it.est == null) {
+      body.replaceWith(h('div', {},
+        h('p', { class: 'muted' }, `No estimate from this ride: ${it.reason}`),
+        it.trend != null ? h('p', { class: 'small' }, `Trend unchanged at ${it.trend.toFixed(1)} ml/kg/min.`) : null,
+        h('p', { class: 'muted small' }, 'Steady rides of 45+ minutes at a moderate effort (Z2–tempo) work best.')));
+      return;
+    }
+    const delta = it.trendBefore != null ? it.trend - it.trendBefore : null;
+    body.replaceWith(h('div', {},
+      h('div', { class: 'stats-row big-stats' },
+        stat('This ride', h('span', {}, `${it.est.toFixed(1)}`, h('span', { class: 'muted pm' }, ` ± ${it.se.toFixed(1)}`))),
+        stat('Trend', it.trend.toFixed(1)),
+        stat('Change', delta == null ? 'first value'
+          : h('span', { class: delta >= 0 ? 'up' : 'down' }, `${delta >= 0 ? '+' : ''}${delta.toFixed(1)}`))),
+      h('p', { class: 'muted small' },
+        `ml/kg/min, from ${it.n} steady 3-minute segments. HR drift ${it.drift.toFixed(2)} bpm/min (${DRIFT_TEXT[it.driftSource]}). `,
+        it.secondary != null ? `Secondary (HR–VO2 line extrapolated to max HR): ${it.secondary.toFixed(1)}. ` : '',
+        basis)));
+  }).catch(e => { body.textContent = 'Could not calculate VO2max.'; console.error(e); });
+  return card;
 }
 
 function lthrCard(ride, app) {

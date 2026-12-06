@@ -3,6 +3,7 @@ import { h, s as svg, stat } from '../dom.js';
 import { loadSeries, weeklyLoad } from '../../analysis/load.js';
 import { today as berlinToday } from '../../analysis/dates.js';
 import { fmtDuration, fmtNum } from '../../core/format.js';
+import { getVo2History } from '../../analysis/vo2service.js';
 
 const RANGES = [['6w', '6 weeks', 42], ['3m', '3 months', 91], ['1y', '1 year', 365]];
 let rangeKey = '3m';
@@ -112,6 +113,59 @@ function weeklyChart(weeks, target) {
   return svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'load-chart weekly' }, items);
 }
 
+// Per-ride VO2max estimates (dots with ± se) and the Kalman trend (line).
+function vo2Chart(items) {
+  const pts = items.filter(i => i.est != null);
+  const W = 800, H = 220, PAD_L = 34, BOT = 20;
+  const lo = Math.floor(Math.min(...pts.map(p => Math.min(p.est - p.se, p.trend))) - 1);
+  const hi = Math.ceil(Math.max(...pts.map(p => Math.max(p.est + p.se, p.trend))) + 1);
+  const t0 = pts[0].time, t1 = Math.max(pts.at(-1).time, t0 + 86400);
+  const x = t => PAD_L + 8 + ((t - t0) / (t1 - t0)) * (W - PAD_L - 16);
+  const y = v => 8 + (1 - (v - lo) / (hi - lo)) * (H - BOT - 8);
+  const tick = [1, 2, 5, 10].find(t => (hi - lo) / t <= 6) ?? 10;
+  const items2 = [];
+  for (let v = Math.ceil(lo / tick) * tick; v <= hi; v += tick) {
+    items2.push(svg('line', { x1: PAD_L, x2: W, y1: y(v), y2: y(v), class: 'grid' }),
+      svg('text', { x: PAD_L - 6, y: y(v) + 4, class: 'axis', 'text-anchor': 'end' }, document.createTextNode(v)));
+  }
+  const nTicks = Math.min(6, pts.length);
+  for (let k = 0; k < nTicks; k++) {
+    const t = t0 + ((t1 - t0) * k) / Math.max(1, nTicks - 1);
+    items2.push(svg('text', { x: x(t), y: H - 4, class: 'axis', 'text-anchor': 'middle' },
+      document.createTextNode(new Date(t * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))));
+  }
+  for (const p of pts) {
+    items2.push(svg('line', { x1: x(p.time), x2: x(p.time), y1: y(p.est - p.se), y2: y(p.est + p.se), class: 'est-bar' }),
+      svg('circle', { cx: x(p.time), cy: y(p.est), r: 4, class: 'est-dot' }));
+  }
+  items2.push(svg('polyline', { points: pts.map(p => `${x(p.time).toFixed(1)},${y(p.trend).toFixed(1)}`).join(' '), class: 'trend-line' }));
+  return svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'load-chart vo2-chart' }, items2);
+}
+
+async function vo2Section(app, rider) {
+  const items = await getVo2History(app.db, rider);
+  const withEst = items.filter(i => i.est != null);
+  const skipped = items.length - withEst.length;
+  if (!withEst.length) {
+    return h('div', { class: 'card' }, h('p', { class: 'muted' },
+      items.length ? `No VO2max estimate yet: none of the ${items.length} recorded rides had enough steady segments with heart rate. Steady rides of 45+ minutes at Z2–tempo with a chest strap work best.`
+        : 'No recorded rides yet.'));
+  }
+  const last = withEst.at(-1);
+  const first = withEst[0];
+  const change = withEst.length > 1 ? last.trend - first.trend : null;
+  return h('div', { class: 'card' },
+    h('div', { class: 'stats-row big-stats' },
+      stat('VO2max trend', h('span', {}, last.trend.toFixed(1), h('span', { class: 'muted pm' }, ' ml/kg/min'))),
+      stat('Latest ride', h('span', {}, last.est.toFixed(1), h('span', { class: 'muted pm' }, ` ± ${last.se.toFixed(1)}`))),
+      change != null ? stat('Since first estimate', h('span', { class: change >= 0 ? 'up' : 'down' }, `${change >= 0 ? '+' : ''}${change.toFixed(1)}`)) : null),
+    withEst.length > 1 ? vo2Chart(items) : null,
+    h('div', { class: 'legend small' }, h('span', { class: 'lg-est' }, 'Ride estimate ± se'), h('span', { class: 'lg-trend' }, 'Trend')),
+    h('p', { class: 'muted small' },
+      `From ${withEst.length} of ${items.length} recorded rides${skipped ? ` (${skipped} without enough steady segments)` : ''}. `,
+      'Estimated from heart rate vs. power on steady stretches, so it depends on correct weight, resting HR and max HR in Settings.'));
+}
+
 export async function mountProgress(root, app) {
   const rider = app.store.rider;
   root.replaceChildren(h('div', { class: 'page' }, h('h1', {}, 'Progress'), h('p', { class: 'muted' }, 'Loading…')));
@@ -126,6 +180,8 @@ export async function mountProgress(root, app) {
     return;
   }
 
+  const vo2Host = h('div', {}, h('div', { class: 'card muted small' }, 'Calculating VO2max…'));
+  vo2Section(app, rider).then(el => vo2Host.replaceChildren(el)).catch(e => { console.error(e); vo2Host.replaceChildren(h('p', { class: 'muted' }, 'Could not calculate VO2max.')); });
   const now = series.at(-1);
   const fz = formZone(now.tsb);
   const chartHost = h('div', {});
@@ -157,6 +213,8 @@ export async function mountProgress(root, app) {
         h('div', { class: 'legend small' }, h('span', { class: 'lg-ctl' }, 'Fitness'), h('span', { class: 'lg-atl' }, 'Fatigue'), h('span', { class: 'lg-tsb' }, 'Form')),
         h('div', { class: 'segmented small-seg' }, rangeBtns)),
       chartHost),
+    h('h2', { class: 'section' }, 'VO2max'),
+    vo2Host,
     h('h2', { class: 'section' }, 'Weekly load'),
     h('div', { class: 'card' }, weeklyChart(weeks, target),
       target ? null : h('p', { class: 'muted small' }, 'Tip: set a weekly TSS target in Settings to show a reference line.')),
