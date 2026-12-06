@@ -8,6 +8,9 @@ import { buildManualActivity, parseDurationInput } from '../../analysis/manual.j
 import { lthrFromTest } from '../../analysis/lthr.js';
 import { getVo2History, vo2Params } from '../../analysis/vo2service.js';
 import { today, localDay, localTime } from '../../analysis/dates.js';
+import { getFtpStatus } from '../../analysis/ftpservice.js';
+import { isHard } from '../../analysis/ftp.js';
+import { rampCard, ftpNoticeCard, ftpStats, startTest } from '../ftp.js';
 
 export function mountHistory(root, app, params) {
   if (params.id === 'new') return mountManualForm(root, app, params.query.get('edit'));
@@ -179,8 +182,41 @@ async function mountDetail(root, app, id) {
           h('td', {}, fmtNum(l.stats.avgPower)), h('td', {}, fmtNum(l.stats.maxPower)),
           h('td', {}, fmtNum(l.stats.avgHr)), h('td', {}, fmtNum(l.stats.avgCadence))))))) : null,
     lthrCard(ride, app),
+    rampCard(ride, app),
+    ftpCard(ride, app),
     vo2Card(ride, app),
     ride.samples ? analysisCard(ride, app.store.state.riders.find(r => r.id === ride.riderId) ?? app.store.rider) : null));
+}
+
+// FTP estimate from this ride (heart rate vs. power, hard efforts) and the notice if any.
+function ftpCard(ride, app) {
+  if (!ride.samples) return null;
+  const rider = app.store.state.riders.find(r => r.id === ride.riderId) ?? app.store.rider;
+  const body = h('div', { class: 'muted small' }, 'Calculating…');
+  const card = h('div', { class: 'card' }, h('h2', {}, 'FTP estimate'), body);
+  getFtpStatus(app.db, rider).then(status => {
+    const hrIt = status.hr.find(i => i.rideId === ride.id);
+    const eff = status.efforts.find(e => e.rideId === ride.id)?.efforts.filter(e => isHard(e, status.params)) ?? [];
+    const parts = [];
+    if (!rider.lthr) {
+      parts.push(h('p', { class: 'muted' }, 'Set your LTHR to get an FTP estimate from heart rate. The LTHR test takes about an hour.'),
+        h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => startTest(app, 'b-lthr') }, 'Start LTHR test')));
+    } else if (hrIt?.ftp != null) {
+      parts.push(ftpStats(rider, status, hrIt),
+        h('p', { class: 'muted small' },
+          `This ride alone: ${Math.round(hrIt.ftp)} ± ${Math.round(hrIt.se)} W. The value above is the trend after this ride: the power at which your heart rate would reach your LTHR (${rider.lthr} bpm), from the same steady segments as the VO2max estimate.`));
+    } else {
+      parts.push(h('p', { class: 'muted' }, 'No heart-rate based FTP from this ride (not enough steady segments, see VO2max below).'));
+    }
+    if (eff.length) {
+      parts.push(h('p', { class: 'small' }, 'Hard efforts (heart rate reached threshold): ',
+        eff.map(e => `${e.dur / 60} min ${Math.round(e.power)} W`).join(' · '),
+        status.eftp ? `. Best-efforts eFTP (last 6 weeks): ${Math.round(status.eftp.eftp)} W (${status.eftp.method}).` : '.'));
+    }
+    const latest = status.hr.at(-1)?.rideId === ride.id || status.efforts.at(-1)?.rideId === ride.id;
+    body.replaceWith(h('div', {}, parts, latest ? ftpNoticeCard(app, rider, status) : null));
+  }).catch(e => { body.textContent = 'Could not estimate FTP.'; console.error(e); });
+  return card;
 }
 
 const DRIFT_TEXT = { fitted: 'fitted on this ride', 'previous rides': 'median of earlier steady rides', default: 'default' };

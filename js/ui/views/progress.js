@@ -4,6 +4,8 @@ import { loadSeries, weeklyLoad } from '../../analysis/load.js';
 import { today as berlinToday } from '../../analysis/dates.js';
 import { fmtDuration, fmtNum } from '../../core/format.js';
 import { getVo2History } from '../../analysis/vo2service.js';
+import { getFtpStatus } from '../../analysis/ftpservice.js';
+import { ftpNoticeCard, ftpStats, startTest } from '../ftp.js';
 
 const RANGES = [['6w', '6 weeks', 42], ['3m', '3 months', 91], ['1y', '1 year', 365]];
 let rangeKey = '3m';
@@ -142,6 +144,23 @@ function vo2Chart(items) {
   return svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'load-chart vo2-chart' }, items2);
 }
 
+async function ftpSection(app, rider) {
+  const status = await getFtpStatus(app.db, rider);
+  const hasHr = status.hr.some(s => s.ftp != null);
+  return h('div', {},
+    ftpNoticeCard(app, rider, status),
+    h('div', { class: 'card' },
+      ftpStats(rider, status),
+      !rider.lthr ? h('div', {},
+        h('p', { class: 'muted small' }, 'Set your LTHR (Settings, or run the LTHR test) to get an FTP estimate from heart rate.'),
+        h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => startTest(app, 'b-lthr') }, 'Start LTHR test'))) : null,
+      h('p', { class: 'muted small' },
+        hasHr ? 'From heart rate: power at which your heart rate would reach your LTHR, trend over steady rides. ' : '',
+        status.eftp ? `From best efforts: ${status.eftp.method} from efforts of the last 6 weeks that ended at threshold heart rate. ` : 'Best efforts: none in the last 6 weeks (an effort counts when heart rate reaches threshold; in ERG mode easy rides do not show your limit). ',
+        'A notice appears when the estimates stay at least 3 % away from your set FTP.'),
+      h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => startTest(app, 'b-ramp') }, 'Start ramp test'))));
+}
+
 async function vo2Section(app, rider) {
   const items = await getVo2History(app.db, rider);
   const withEst = items.filter(i => i.est != null);
@@ -180,6 +199,8 @@ export async function mountProgress(root, app) {
     return;
   }
 
+  const ftpHost = h('div', {}, h('div', { class: 'card muted small' }, 'Estimating FTP…'));
+  ftpSection(app, rider).then(el => ftpHost.replaceChildren(el)).catch(e => { console.error(e); ftpHost.replaceChildren(h('p', { class: 'muted' }, 'Could not estimate FTP.')); });
   const vo2Host = h('div', {}, h('div', { class: 'card muted small' }, 'Calculating VO2max…'));
   vo2Section(app, rider).then(el => vo2Host.replaceChildren(el)).catch(e => { console.error(e); vo2Host.replaceChildren(h('p', { class: 'muted' }, 'Could not calculate VO2max.')); });
   const now = series.at(-1);
@@ -213,6 +234,8 @@ export async function mountProgress(root, app) {
         h('div', { class: 'legend small' }, h('span', { class: 'lg-ctl' }, 'Fitness'), h('span', { class: 'lg-atl' }, 'Fatigue'), h('span', { class: 'lg-tsb' }, 'Form')),
         h('div', { class: 'segmented small-seg' }, rangeBtns)),
       chartHost),
+    h('h2', { class: 'section' }, 'FTP'),
+    ftpHost,
     h('h2', { class: 'section' }, 'VO2max'),
     vo2Host,
     h('h2', { class: 'section' }, 'Weekly load'),

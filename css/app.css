@@ -276,3 +276,8 @@ table.laps { width: 100%; border-collapse: collapse; font-variant-numeric: tabul
 .vo2-chart .trend-line { fill: none; stroke: var(--z4); stroke-width: 2.2; stroke-linejoin: round; }
 .lg-est::before { background: var(--z2); }
 .lg-trend::before { background: var(--z4); }
+
+/* FTP notice */
+.ftp-notice { border-left: 4px solid var(--z3); }
+.ftp-notice.ftp-down { border-left-color: var(--z5); }
+.ftp-notice h2 { margin-top: 0; }
