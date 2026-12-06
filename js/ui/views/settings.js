@@ -1,6 +1,7 @@
 // Riders (FTP per person), preferences, backup.
 import { h, guard, toast } from '../dom.js';
-import { uid, RIDER_DEFAULTS } from '../../core/store.js';
+import { uid, RIDER_DEFAULTS, BODY_DEFAULTS } from '../../core/store.js';
+import { getVo2History } from '../../analysis/vo2service.js';
 import { download } from '../../core/format.js';
 import { makeBackup, parseBackup } from '../../core/backup.js';
 
@@ -19,11 +20,18 @@ export function mountSettings(root, app) {
           if (key === 'ftp' && (!v || v < 50)) { toast('FTP must be at least 50 W', 'error'); e.target.value = latest.ftp; return; }
           store.upsertRider({ ...latest, [key]: v });
           toast('Saved');
+          // Weight and heart-rate limits feed the VO2max estimate: recompute this rider's history.
+          if (['weight', 'maxHr', 'hrRest'].includes(key)) {
+            const updated = store.state.riders.find(x => x.id === r.id);
+            getVo2History(app.db, updated).then(items => {
+              if (items.some(i => i.est != null)) toast('Saved · VO2max history recalculated');
+            }).catch(err => console.warn('VO2max recompute failed', err));
+          }
         },
       }));
     return h('div', { class: `card rider ${active ? 'active' : ''}` },
       h('div', { class: 'rider-fields' },
-        field('name', 'Name', 'text'), field('ftp', 'FTP (W)'), field('maxHr', 'Max HR'), field('weight', 'Weight (kg)')),
+        field('name', 'Name', 'text'), field('ftp', 'FTP (W)'), field('maxHr', 'Max HR'), field('hrRest', 'Resting HR'), field('weight', 'Weight (kg)')),
       h('div', { class: 'muted small' }, 'Training load'),
       h('div', { class: 'rider-fields' },
         field('lthr', 'LTHR (bpm)'), field('weeklyTssTarget', 'Weekly TSS target'),
@@ -69,7 +77,7 @@ export function mountSettings(root, app) {
         h('h2', { class: 'section' }, 'Riders'),
         h('button', {
           class: 'btn small', onclick: () => {
-            store.upsertRider({ id: uid(), name: 'New rider', ftp: 200, maxHr: 185, weight: 70, ...RIDER_DEFAULTS });
+            store.upsertRider({ id: uid(), name: 'New rider', ftp: 200, ...RIDER_DEFAULTS, ...BODY_DEFAULTS });
             render();
           },
         }, 'Add rider')),

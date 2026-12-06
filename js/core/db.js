@@ -103,3 +103,16 @@ export async function importRides(rides) {
   }
   return done(t);
 }
+
+// ---- small key/value cache (e.g. derived VO2max history) ----
+export async function getKv(key) {
+  const db = await open();
+  return req(db.transaction('kv').objectStore('kv').get(key));
+}
+
+export async function setKv(key, value) {
+  const db = await open();
+  const t = db.transaction('kv', 'readwrite');
+  t.objectStore('kv').put(value, key);
+  return done(t);
+}

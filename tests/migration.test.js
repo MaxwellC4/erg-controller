@@ -34,7 +34,9 @@ describe('migration', () => {
     settings: { beeps: false },
   };
   const s = migrate(v1);
-  test('schema bumped', () => eq(s.schema, 2));
+  test('schema bumped', () => eq(s.schema, 3));
+  test('resting HR added, weight/max HR kept', () => { eq(s.riders[0].hrRest, 55); eq(s.riders[0].weight, 75); eq(s.riders[0].maxHr, 190); });
+  test('missing weight/max HR get VO2max defaults', () => { const m = migrate({ ...v1, riders: [{ id: 'b', name: 'X', ftp: 200 }] }); eq(m.riders[0].weight, 73); eq(m.riders[0].maxHr, 195); eq(m.riders[0].hrRest, 55); });
   test('rider keeps existing values', () => { eq(s.riders[0].ftp, 240); eq(s.riders[0].name, 'Max'); });
   test('rider gains load fields', () => { eq(s.riders[0].lthr, null); eq(s.riders[0].initialCtl, 0); eq(s.riders[0].initialAtl, 0); eq(s.riders[0].weeklyTssTarget, null); });
   test('workouts and settings kept', () => { eq(s.workouts.length, 1); eq(s.settings.beeps, false); eq(s.settings.autoStart, true); });
