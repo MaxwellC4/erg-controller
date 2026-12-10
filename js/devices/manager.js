@@ -5,7 +5,11 @@ import { FtmsTrainer } from './ftms.js';
 import { HeartRateMonitor } from './heartrate.js';
 import { SimTrainer } from './simulator.js';
 
-const STALE_MS = 3000;
+// How long a reading stays valid without a new packet. Trainers keep sending (zeros
+// included) while connected, so stopping is detected from real 0 rpm / 0 W, not from
+// missing data. In a background tab Chrome can deliver Bluetooth packets several
+// seconds late; a short timeout made the ride auto-pause while you kept pedaling.
+const STALE_MS = 15000;
 
 export class DeviceManager extends Emitter {
   constructor(store) {
