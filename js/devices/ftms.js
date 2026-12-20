@@ -45,9 +45,9 @@ const sameCmd = (a, b) => a && b && a.type === b.type && a.watts === b.watts && 
 
 export class FtmsTrainer extends BleDevice {
   static async request() {
+    // Omit unused optionalServices (e.g. 0x180a): Bluefy on iOS rejects requestDevice with error code 2.
     const device = await navigator.bluetooth.requestDevice({
       filters: [{ services: [FTMS_SERVICE] }],
-      optionalServices: [0x180a],
     });
     return new FtmsTrainer(device);
   }
