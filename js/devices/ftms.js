@@ -7,9 +7,11 @@
 //   methods: connect(), disconnect(), setErg(watts), setSlope(percent), setFree()
 import { BleDevice } from './ble-device.js';
 
-export const FTMS_SERVICE = 0x1826;
-const INDOOR_BIKE_DATA = 0x2ad2;
-const CONTROL_POINT = 0x2ad9;
+// Full 128-bit canonical UUIDs: older Web Bluetooth polyfills (e.g. Bluefy on iOS)
+// fail to parse 2017+ FTMS 16-bit numeric UUIDs (0x1826 / 0x2ad2 / 0x2ad9).
+export const FTMS_SERVICE = '00001826-0000-1000-8000-00805f9b34fb';
+const INDOOR_BIKE_DATA = '00002ad2-0000-1000-8000-00805f9b34fb';
+const CONTROL_POINT = '00002ad9-0000-1000-8000-00805f9b34fb';
 
 const OP = { REQUEST_CONTROL: 0x00, SET_POWER: 0x05, START: 0x07, SIMULATION: 0x11, RESPONSE: 0x80 };
 const RESULT = { SUCCESS: 1, NOT_SUPPORTED: 2, INVALID: 3, FAILED: 4, NOT_PERMITTED: 5 };
