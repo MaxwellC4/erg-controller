@@ -9,6 +9,7 @@
 //    rate at or above threshold count as (near-)maximal.
 // 4. Notice: compares those estimates with the rider's set FTP.
 import { leastSquares } from './vo2max.js';
+import { cleanHr } from './decoupling.js';
 
 export const FTP_ALGO_VERSION = 2;
 export const RAMP_TEST_LABEL = 'Ramp – go until failure';
@@ -58,15 +59,17 @@ export function rampTestResult(samples, laps, { ftp } = {}) {
 // ---- 2. HR-based FTP ----
 // Power at which HR reaches LTHR for a given VO2max (ml/kg/min). Returns watts.
 export function powerAtLthr(vo2max, { weight, hrRest, hrMax, lthr }) {
+  if (!(hrMax > hrRest) || !(weight > 0)) return null;
   const f = (lthr - hrRest) / (hrMax - hrRest);
   return ((3.5 + f * (vo2max - 3.5)) - 7) * weight / 10.8;
 }
 // d(watts)/d(VO2max), to convert a VO2max standard error into watts.
-export const wattsPerVo2 = ({ weight, hrRest, hrMax, lthr }) => ((lthr - hrRest) / (hrMax - hrRest)) * weight / 10.8;
+export const wattsPerVo2 = ({ weight, hrRest, hrMax, lthr }) =>
+  (!(hrMax > hrRest) || !(weight > 0)) ? 0 : ((lthr - hrRest) / (hrMax - hrRest)) * weight / 10.8;
 
 // vo2Items: output of vo2History. Adds the HR-based FTP for each ride and its trend.
 export function hrFtpSeries(vo2Items, params) {
-  if (!params.lthr) return [];
+  if (!params.lthr || !(params.hrMax > params.hrRest) || !(params.weight > 0)) return [];
   const k = wattsPerVo2(params);
   return vo2Items.map(it => ({
     rideId: it.rideId,
@@ -85,8 +88,9 @@ export function hrFtpSeries(vo2Items, params) {
 export const MAX_EFFORT_CV = 0.15;
 export function bestEfforts(samples, laps = []) {
   if (laps.some(l => l.label === RAMP_TEST_LABEL)) return [];
+  const h = samples.h ? cleanHr(samples.h) : null;
   return EFFORT_DURATIONS.map(dur => {
-    const b = bestWindow(samples.p, samples.h, dur);
+    const b = bestWindow(samples.p, h, dur);
     return b && b.cv < MAX_EFFORT_CV ? { dur, power: b.power, hrEnd: b.hrEnd } : null;
   }).filter(Boolean);
 }

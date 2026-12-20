@@ -12,9 +12,10 @@ async function getEfforts(db, rider) {
   const byId = cached.v === FTP_ALGO_VERSION ? { ...cached.byId } : {};
   const missing = summaries.filter(r => !byId[r.id]);
   if (missing.length) {
-    const need = new Set(missing.map(r => r.id));
-    for (const r of await db.exportRides()) {
-      if (need.has(r.id)) byId[r.id] = r.samples?.p?.length ? bestEfforts(r.samples, r.laps) : [];
+    const needIds = missing.map(r => r.id);
+    const loaded = db.getRidesByIds ? await db.getRidesByIds(needIds) : (await db.exportRides()).filter(r => new Set(needIds).has(r.id));
+    for (const r of loaded) {
+      byId[r.id] = r.samples?.p?.length ? bestEfforts(r.samples, r.laps) : [];
     }
   }
   const ids = new Set(summaries.map(r => r.id));

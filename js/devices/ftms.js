@@ -24,7 +24,7 @@ export function parseIndoorBikeData(dv) {
   if (flags & 0x0008) o += 2;                                                // avg cadence
   if (flags & 0x0010) o += 3;                                                // total distance
   if (flags & 0x0020) o += 2;                                                // resistance level
-  if (flags & 0x0040) { out.power = dv.getInt16(o, true); o += 2; }         // W
+  if (flags & 0x0040) { out.power = Math.max(0, dv.getInt16(o, true)); o += 2; } // W
   if (flags & 0x0080) o += 2;                                                // avg power
   if (flags & 0x0100) o += 5;                                                // energy
   if (flags & 0x0200) { out.hr = dv.getUint8(o); o += 1; }                  // bpm
@@ -45,9 +45,9 @@ const sameCmd = (a, b) => a && b && a.type === b.type && a.watts === b.watts && 
 
 export class FtmsTrainer extends BleDevice {
   static async request() {
+    // Omit unused optionalServices (e.g. 0x180a): Bluefy on iOS rejects requestDevice with error code 2.
     const device = await navigator.bluetooth.requestDevice({
       filters: [{ services: [FTMS_SERVICE] }],
-      optionalServices: [0x180a],
     });
     return new FtmsTrainer(device);
   }
@@ -80,7 +80,14 @@ export class FtmsTrainer extends BleDevice {
   }
 
   onReady() { this._pump(); }
-  onLost() { this._controlled = false; this._pending = null; }
+  onLost() {
+    this._controlled = false;
+    if (this._pending) {
+      const p = this._pending;
+      this._pending = null;
+      p.reject(new Error('Trainer disconnected'));
+    }
+  }
 
   setErg(watts) { this._want = { type: 'erg', watts: Math.round(watts) }; this._pump(); }
   setSlope(pct) { this._want = { type: 'slope', slope: Math.round(pct * 10) / 10 }; this._pump(); }
@@ -97,7 +104,11 @@ export class FtmsTrainer extends BleDevice {
   _command(bytes) {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => { this._pending = null; reject(new Error(`FTMS timeout (op ${bytes[0]})`)); }, 3000);
-      this._pending = { op: bytes[0], resolve: code => { clearTimeout(timer); resolve(code); } };
+      this._pending = {
+        op: bytes[0],
+        resolve: code => { clearTimeout(timer); resolve(code); },
+        reject: err => { clearTimeout(timer); reject(err); },
+      };
       const value = new Uint8Array(bytes);
       const write = this.cp.writeValueWithResponse ? this.cp.writeValueWithResponse(value) : this.cp.writeValue(value);
       write.catch(e => { clearTimeout(timer); this._pending = null; reject(e); });
@@ -124,7 +135,11 @@ export class FtmsTrainer extends BleDevice {
         const cmd = this._want;
         await this._ensureControl();
         const code = await this._command(encode(cmd));
-        if (code === RESULT.NOT_PERMITTED && refusals++ < 2) { this._controlled = false; continue; }
+        if (code === RESULT.NOT_PERMITTED) {
+          if (refusals++ < 2) { this._controlled = false; continue; }
+          throw new Error(`Trainer command not permitted (code ${code})`);
+        }
+        if (code === RESULT.FAILED) throw new Error(`Trainer command failed (code ${code})`);
         if (code !== RESULT.SUCCESS) console.warn('Trainer rejected command', cmd, 'code', code);
         this._sent = cmd;
       }

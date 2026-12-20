@@ -31,8 +31,10 @@ function mountList(root, app) {
   const fileInput = h('input', {
     type: 'file', accept: '.zwo,.erg,.mrc', multiple: true, style: { display: 'none' },
     onchange: e => guard(async () => {
+      const files = [...e.target.files];
+      e.target.value = '';
       let n = 0;
-      for (const f of e.target.files) {
+      for (const f of files) {
         try {
           const w = importWorkoutFile(f.name, await f.text());
           app.store.upsertWorkout({ id: uid(), ...w });
@@ -109,6 +111,8 @@ function mountEditor(root, app, params) {
 
   const collect = () => ({ id: draft.id, name: nameIn.value.trim() || 'Untitled', description: descIn.value.trim(), source: src.value });
   const save = () => {
+    clearTimeout(timer);
+    render();
     if (!parsed.steps.length) { toast('Workout is empty', 'error'); return false; }
     if (parsed.errors.length) { toast('Fix the errors first', 'error'); return false; }
     store.upsertWorkout(collect());

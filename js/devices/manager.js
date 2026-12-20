@@ -99,7 +99,7 @@ export class DeviceManager extends Emitter {
     }
     if (d.cadence != null) set('cadence', d.cadence);
     if (d.speed != null) set('speed', d.speed);
-    if (d.hr != null) {
+    if (d.hr != null && d.hr > 0) {
       // A dedicated strap wins over HR relayed by the trainer.
       const strapFresh = this._hrSource === 'hr' && now - (this._t.hr ?? 0) < STALE_MS;
       if (source === 'hr' || !strapFresh) { set('hr', d.hr); this._hrSource = source; }

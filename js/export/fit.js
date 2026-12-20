@@ -4,11 +4,11 @@ const FIT_EPOCH = 631065600; // 1989-12-31T00:00:00Z in unix seconds
 const PROFILE_VERSION = 2132;
 
 const TYPES = {
-  enum:    { id: 0x00, size: 1, invalid: 0xff },
-  uint8:   { id: 0x02, size: 1, invalid: 0xff },
-  uint16:  { id: 0x84, size: 2, invalid: 0xffff },
-  uint32:  { id: 0x86, size: 4, invalid: 0xffffffff },
-  uint32z: { id: 0x8c, size: 4, invalid: 0 },
+  enum:    { id: 0x00, size: 1, invalid: 0xff,       min: 0, max: 0xfe },
+  uint8:   { id: 0x02, size: 1, invalid: 0xff,       min: 0, max: 0xfe },
+  uint16:  { id: 0x84, size: 2, invalid: 0xffff,     min: 0, max: 0xfffe },
+  uint32:  { id: 0x86, size: 4, invalid: 0xffffffff, min: 0, max: 0xfffffffe },
+  uint32z: { id: 0x8c, size: 4, invalid: 0,          min: 1, max: 0xffffffff },
 };
 
 const CRC_TABLE = [0x0000, 0xcc01, 0xd801, 0x1400, 0xf001, 0x3c00, 0x2800, 0xe401,
@@ -59,7 +59,7 @@ class FitWriter {
       const t = TYPES[type];
       let v = values[k];
       if (v == null || !isFinite(v)) v = t.invalid;
-      else v = Math.max(0, Math.min(t.invalid - 1, Math.round(v)));
+      else v = Math.max(t.min, Math.min(t.max, Math.round(v)));
       this._int(v, t.size);
     });
   }
@@ -103,10 +103,10 @@ export function encodeFit(ride) {
   for (let i = 0; i < n; i++) {
     flushEvents(s.t[i]);
     dist += (s.v[i] ?? 0) / 3.6;
-    w.write('record', [ts(s.t[i]), s.p[i], s.h[i], s.c[i], dist * 100, s.v[i] == null ? null : (s.v[i] / 3.6) * 1000]);
+    w.write('record', [ts(s.t[i]), s.p[i], s.h[i] > 0 ? s.h[i] : null, s.c[i], dist * 100, s.v[i] == null ? null : (s.v[i] / 3.6) * 1000]);
   }
   flushEvents(Infinity);
-  w.write('event', [ts(end), EVENT.timer, EVENT_TYPE.stop_all]);
+  if (events.at(-1)?.type !== 'stop') w.write('event', [ts(end), EVENT.timer, EVENT_TYPE.stop_all]);
 
   // Distance at each sample index for lap totals.
   const cum = [0];

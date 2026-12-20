@@ -56,8 +56,9 @@ export class RideChart {
   // t = workout clock seconds, watts = smoothed power
   addPower(t, watts) {
     if (watts == null) return;
-    this.points.push(`${t.toFixed(1)},${this._y((watts / this.ftp) * 100).toFixed(1)}`);
-    this.line.setAttribute('points', this.points.join(' '));
+    while (this.points.length && this.points[this.points.length - 1].t >= t) this.points.pop();
+    this.points.push({ t, y: this._y((watts / this.ftp) * 100) });
+    this.line.setAttribute('points', this.points.map(p => `${p.t.toFixed(1)},${p.y.toFixed(1)}`).join(' '));
   }
 
   update(t) {

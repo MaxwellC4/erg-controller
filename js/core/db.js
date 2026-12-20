@@ -14,7 +14,7 @@ function open() {
       if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
     };
     rq.onsuccess = () => resolve(rq.result);
-    rq.onerror = () => reject(rq.error);
+    rq.onerror = () => { dbPromise = null; reject(rq.error); };
   });
   return dbPromise;
 }
@@ -52,6 +52,16 @@ export async function getRide(id) {
     req(t.objectStore('samples').get(id)),
   ]);
   return summary ? normalizeRide({ ...summary, samples: s?.samples }) : null;
+}
+
+export async function getRidesByIds(ids) {
+  const unique = [...new Set(ids)];
+  if (!unique.length) return [];
+  const db = await open();
+  const t = db.transaction(['rides', 'samples']);
+  const rs = t.objectStore('rides'), ss = t.objectStore('samples');
+  const entries = await Promise.all(unique.map(id => Promise.all([req(rs.get(id)), req(ss.get(id))])));
+  return entries.filter(([summary]) => summary).map(([summary, s]) => normalizeRide({ ...summary, samples: s?.samples ?? null }));
 }
 
 export async function deleteRide(id) {
