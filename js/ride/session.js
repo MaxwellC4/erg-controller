@@ -144,10 +144,16 @@ export class RideSession extends Emitter {
   }
 
   async finish() {
-    this._stop();
-    if (this.recorder.count < 10) { await this.db.clearDraft().catch(() => {}); return null; }
+    if (this.recorder.count < 10) {
+      this._stop();
+      await this.db.clearDraft().catch(() => {});
+      return null;
+    }
+    this.pause('manual');
+    this.devices.setFree();
     const ride = buildRide(this.recorder, this.meta());
     await this.db.saveRide(ride);
+    this._stop();
     await this.db.clearDraft().catch(() => {});
     return ride;
   }

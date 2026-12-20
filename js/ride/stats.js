@@ -2,9 +2,14 @@
 
 const valid = arr => arr.filter(v => v != null);
 const avg = arr => { const v = valid(arr); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
-const max = arr => { const v = valid(arr); return v.length ? Math.max(...v) : null; };
+const max = arr => {
+  let m = null;
+  for (const v of arr) if (v != null && (m == null || v > m)) m = v;
+  return m;
+};
 
 export function normalizedPower(power) {
+  if (!power.some(v => v != null)) return null;
   const p = power.map(v => v ?? 0);
   if (p.length < 30) return avg(p);
   let sum = 0, acc4 = 0, n = 0;

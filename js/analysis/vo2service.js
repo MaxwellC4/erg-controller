@@ -22,8 +22,9 @@ export async function getVo2History(db, rider) {
   if (inflight.has(sig)) return inflight.get(sig);
 
   const job = (async () => {
-    const ids = new Set(summaries.map(r => r.id));
-    const rides = (await db.exportRides()).filter(r => ids.has(r.id) && r.samples?.p?.length);
+    const ids = summaries.map(r => r.id);
+    const loaded = db.getRidesByIds ? await db.getRidesByIds(ids) : (await db.exportRides()).filter(r => new Set(ids).has(r.id));
+    const rides = loaded.filter(r => r.samples?.p?.length);
     const items = vo2History(rides, vo2Params(rider));
     await db.setKv(key, { sig, computedAt: Date.now(), items });
     return items;

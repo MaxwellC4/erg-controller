@@ -12,12 +12,31 @@ export function mountSettings(root, app) {
     const active = r.id === store.state.activeRiderId;
     const field = (key, label, type = 'number') => h('label', { class: 'field' }, h('span', {}, label),
       h('input', {
-        type, value: r[key] ?? '', min: type === 'number' ? 0 : null,
+        type, value: r[key] ?? '', min: type === 'number' ? 0 : null, step: key === 'weight' ? '0.1' : null,
         onchange: e => {
           const raw = e.target.value.trim();
-          const v = type === 'number' ? (raw === '' ? null : Math.round(+raw)) : raw;
+          const v = type === 'number'
+            ? (raw === '' ? null : (key === 'weight' ? Math.round(+raw * 10) / 10 : Math.round(+raw)))
+            : raw;
           const latest = store.state.riders.find(x => x.id === r.id) ?? r; // never save a stale copy
-          if (key === 'ftp' && (!v || v < 50)) { toast('FTP must be at least 50 W', 'error'); e.target.value = latest.ftp; return; }
+          const fail = msg => { toast(msg, 'error'); e.target.value = latest[key] ?? ''; };
+          if (key === 'ftp' && (!v || v < 50)) return fail('FTP must be at least 50 W');
+          if (key === 'weight' && v != null && (!Number.isFinite(v) || v < 20 || v > 250)) return fail('Weight must be between 20 and 250 kg');
+          const effRest = latest.hrRest || BODY_DEFAULTS.hrRest;
+          const effMax = latest.maxHr || BODY_DEFAULTS.maxHr;
+          if (key === 'maxHr' && v != null) {
+            if (!Number.isFinite(v) || v < 100 || v > 240) return fail('Max HR must be between 100 and 240 bpm');
+            if (v <= effRest) return fail(`Max HR must be above resting HR (${effRest} bpm)`);
+            if (latest.lthr && v < latest.lthr) return fail(`Max HR must be at least LTHR (${latest.lthr} bpm)`);
+          }
+          if (key === 'hrRest' && v != null) {
+            if (!Number.isFinite(v) || v < 25 || v > 120) return fail('Resting HR must be between 25 and 120 bpm');
+            if (v >= effMax) return fail(`Resting HR must be below max HR (${effMax} bpm)`);
+            if (latest.lthr && v >= latest.lthr) return fail(`Resting HR must be below LTHR (${latest.lthr} bpm)`);
+          }
+          if (key === 'lthr' && v != null) {
+            if (!Number.isFinite(v) || v <= effRest || v > effMax) return fail(`LTHR must be between ${effRest + 1} and ${effMax} bpm`);
+          }
           store.upsertRider({ ...latest, [key]: v });
           toast('Saved');
           // Weight and heart-rate limits feed the VO2max estimate: recompute this rider's history.
@@ -60,6 +79,7 @@ export function mountSettings(root, app) {
     type: 'file', accept: '.json', style: { display: 'none' },
     onchange: e => guard(async () => {
       const f = e.target.files[0];
+      e.target.value = '';
       if (!f) return;
       const { settings, rides } = parseBackup(JSON.parse(await f.text())); // validate everything first
       if (!confirm(`Restore riders, workouts and settings from this backup${rides.length ? ` and merge ${rides.length} rides into your history` : ''}? Current riders, workouts and settings are replaced; existing rides are kept.`)) return;

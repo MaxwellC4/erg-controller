@@ -93,7 +93,13 @@ function render() {
 }
 window.addEventListener('hashchange', render);
 // Re-render the current page when the active rider changes (FTP affects previews).
-store.on('change', () => { if (!app.session && /^#\/(ride|workouts|progress)?$/.test(location.hash || '#/')) render(); });
+let lastRiderKey = JSON.stringify(store.rider);
+store.on('change', () => {
+  const key = JSON.stringify(store.rider);
+  if (key === lastRiderKey) return;
+  lastRiderKey = key;
+  if (!app.session && /^#\/(ride|workouts|progress)?$/.test(location.hash || '#/')) render();
+});
 
 // ---------------------------------------------------------------- startup
 async function recoverDraft() {

@@ -124,11 +124,12 @@ function manualDetail(root, app, ride) {
       ? h('p', { class: 'muted small' }, `Estimated as hours × (avg HR / LTHR)² × 100 with LTHR ${st.lthr ?? '?'}.`) : null));
 }
 
-function powerChart(ride) {
+function powerChart(ride, maxHr = 220) {
   const { p, h: hr } = ride.samples;
   const n = p.length;
   const step = Math.max(1, Math.floor(n / 600));
-  const maxP = Math.max(ride.ftp * 1.5, ...p.filter(v => v != null));
+  let maxP = ride.ftp * 1.5;
+  for (let i = 0; i < n; i++) if (p[i] != null && p[i] > maxP) maxP = p[i];
   const pts = [], hrPts = [];
   for (let i = 0; i < n; i += step) {
     let sum = 0, c = 0, hs = 0, hc = 0;
@@ -137,7 +138,7 @@ function powerChart(ride) {
       if (hr[k] != null) { hs += hr[k]; hc++; }
     }
     pts.push(`${i},${(100 - (sum / c / maxP) * 100).toFixed(1)}`);
-    if (hc) hrPts.push(`${i},${(100 - ((hs / hc) / 220) * 100).toFixed(1)}`);
+    if (hc) hrPts.push(`${i},${(100 - ((hs / hc) / maxHr) * 100).toFixed(1)}`);
   }
   const ftpY = 100 - (ride.ftp / maxP) * 100;
   return svg('svg', { viewBox: `0 0 ${Math.max(1, n)} 100`, preserveAspectRatio: 'none', class: 'profile history-chart' },
@@ -150,6 +151,7 @@ async function mountDetail(root, app, id) {
   const ride = await app.db.getRide(id);
   if (!ride) { root.replaceChildren(h('div', { class: 'page' }, h('p', {}, 'Ride not found.'))); return; }
   if (ride.source === 'manual' || !ride.samples) return manualDetail(root, app, ride);
+  const rider = app.store.state.riders.find(r => r.id === ride.riderId) ?? app.store.rider;
   const st = ride.stats;
   root.replaceChildren(h('div', { class: 'page' },
     h('div', { class: 'page-head' },
@@ -171,7 +173,7 @@ async function mountDetail(root, app, id) {
       stat('Max W', fmtNum(st.maxPower)), stat('IF', fmtNum(st.if, 2)), stat('TSS', fmtNum(st.tss)),
       stat('kJ', fmtNum(st.kj)), stat('Avg HR', fmtNum(st.avgHr)), stat('Max HR', fmtNum(st.maxHr)),
       stat('Cadence', fmtNum(st.avgCadence)), stat('km', fmtNum(st.distance / 1000, 1))),
-    h('div', { class: 'card' }, powerChart(ride),
+    h('div', { class: 'card' }, powerChart(ride, rider.maxHr || 220),
       h('div', { class: 'legend muted small' }, h('span', { class: 'lg-power' }, 'Power'), h('span', { class: 'lg-hr' }, 'Heart rate'), h('span', { class: 'lg-ftp' }, 'FTP'))),
     ride.laps.length > 1 ? h('div', { class: 'card' },
       h('h2', {}, 'Intervals'),

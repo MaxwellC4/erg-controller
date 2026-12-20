@@ -93,11 +93,16 @@ export function fitDrift(windows, rideSeconds) {
 
 // Steps 5–8 for one ride. priorDrifts: fitted d of earlier qualifying rides (date order).
 export function estimateRide(samples, { weight, hrMax, hrRest }, priorDrifts = []) {
+  const fallbackDrift = priorDrifts.length ? median(priorDrifts) : DEFAULT_DRIFT;
+  const fallbackSource = priorDrifts.length ? 'previous rides' : 'default';
+  if (!(hrMax > hrRest) || !(weight > 0)) {
+    return { drift: fallbackDrift, driftSource: fallbackSource, driftFitted: null, windows: 0, n: 0, est: null, reason: 'Invalid weight or heart-rate settings.' };
+  }
   const windows = steadyWindows(samples, { weight });
   const rideSeconds = samples.p.length;
   const fit = fitDrift(windows, rideSeconds);
-  const drift = fit ? fit.d : (priorDrifts.length ? median(priorDrifts) : DEFAULT_DRIFT);
-  const driftSource = fit ? 'fitted' : priorDrifts.length ? 'previous rides' : 'default';
+  const drift = fit ? fit.d : fallbackDrift;
+  const driftSource = fit ? 'fitted' : fallbackSource;
 
   const hrr = hrMax - hrRest;
   const valid = [];

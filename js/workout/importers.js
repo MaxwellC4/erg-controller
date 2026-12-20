@@ -17,15 +17,27 @@ function fromZwo(text) {
     const dur = Math.round(+a('Duration') || 0);
     const cad = a('Cadence') ? Math.round(+a('Cadence')) : undefined;
     switch (el.tagName) {
-      case 'Warmup': case 'Cooldown': case 'Ramp':
-        steps.push({ type: 'seg', dur, from: pct(a('PowerLow')), to: pct(a('PowerHigh')), unit: '%', cad });
+      case 'Warmup': case 'Cooldown': case 'Ramp': {
+        const lo = pct(a('PowerLow') ?? a('Power'));
+        const hi = pct(a('PowerHigh') ?? a('Power'));
+        if (!Number.isFinite(lo) || !Number.isFinite(hi)) throw new Error(`Invalid power in <${el.tagName}>`);
+        const from = el.tagName === 'Cooldown' ? Math.max(lo, hi) : lo;
+        const to = el.tagName === 'Cooldown' ? Math.min(lo, hi) : hi;
+        steps.push({ type: 'seg', dur, from, to, unit: '%', cad });
         break;
-      case 'SteadyState':
-        steps.push({ type: 'seg', dur, from: pct(a('Power') ?? a('PowerLow')), to: pct(a('Power') ?? a('PowerHigh')), unit: '%', cad });
+      }
+      case 'SteadyState': {
+        const p = pct(a('Power') ?? a('PowerLow') ?? a('PowerHigh'));
+        if (!Number.isFinite(p)) throw new Error('Invalid power in <SteadyState>');
+        steps.push({ type: 'seg', dur, from: p, to: p, unit: '%', cad });
         break;
+      }
       case 'IntervalsT': {
-        const on = { type: 'seg', dur: Math.round(+a('OnDuration')), from: pct(a('OnPower')), to: pct(a('OnPower')), unit: '%' };
-        const off = { type: 'seg', dur: Math.round(+a('OffDuration')), from: pct(a('OffPower')), to: pct(a('OffPower')), unit: '%' };
+        const onP = pct(a('OnPower'));
+        const offP = pct(a('OffPower'));
+        if (!Number.isFinite(onP) || !Number.isFinite(offP)) throw new Error('Invalid power in <IntervalsT>');
+        const on = { type: 'seg', dur: Math.round(+a('OnDuration')), from: onP, to: onP, unit: '%' };
+        const off = { type: 'seg', dur: Math.round(+a('OffDuration')), from: offP, to: offP, unit: '%' };
         if (a('Cadence')) on.cad = Math.round(+a('Cadence'));
         steps.push({ type: 'repeat', count: Math.max(1, +a('Repeat') || 1), steps: [on, off] });
         break;
