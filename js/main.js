@@ -5,7 +5,7 @@ import { DeviceManager } from './devices/manager.js';
 import { RideSession } from './ride/session.js';
 import { Recorder } from './ride/recorder.js';
 import { buildRide } from './ride/stats.js';
-import { h, toast, guard } from './ui/dom.js';
+import { h, s, toast, guard } from './ui/dom.js';
 import { devicePills } from './ui/devices.js';
 import { mountRide } from './ui/views/ride.js';
 import { mountWorkouts } from './ui/views/workouts.js';
@@ -57,9 +57,17 @@ window.addEventListener('beforeunload', e => {
 
 // ---------------------------------------------------------------- shell
 const viewEl = document.getElementById('view');
+const NAV_ICONS = {
+  ride: 'M13 2L4.5 13H11l-1 9 8.5-11H12l1-9z',
+  workouts: 'M4 19h16M6 15v-4M10 15V7M14 15v-6M18 15V9',
+  history: 'M12 7v5l3 2M21 12a9 9 0 1 1-9-9c2.5 0 4.8 1 6.4 2.7L21 8',
+  progress: 'M4 18l5-5 4 3 7-9M16 7h4v4',
+  settings: 'M4 7h10M18 7h2M4 17h4M12 17h8M14 7a2 2 0 1 0 4 0 2 2 0 0 0-4 0zM8 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0z',
+};
+const navIcon = k => s('svg', { class: 'nav-ico', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: NAV_ICONS[k] }));
 const nav = h('nav', { class: 'nav' },
   [['ride', 'Ride'], ['workouts', 'Workouts'], ['history', 'History'], ['progress', 'Progress'], ['settings', 'Settings']]
-    .map(([k, label]) => h('a', { href: `#/${k}`, 'data-route': k }, label)));
+    .map(([k, label]) => h('a', { href: `#/${k}`, 'data-route': k }, navIcon(k), h('span', {}, label))));
 
 const riderSelect = h('select', { class: 'rider-select', title: 'Active rider', onchange: e => store.setActiveRider(e.target.value) });
 function renderRiders() {
