@@ -105,6 +105,20 @@ describe('LTHR test', () => {
   test('not a test ride → null', () => eq(lthrFromTest({ p, h: hArr }, [laps[0]], {}), null));
   test('incomplete test block', () => eq(lthrFromTest({ p, h: hArr }, [{ start: 600, end: 1800, label: 'LTHR test' }], {}).lthr, undefined));
   test('missing HR', () => eq(lthrFromTest({ p, h: hArr.map(() => null) }, laps, {}).lthr, undefined));
+  const times = (at, gap) => p.map((_, i) => 1000 + i + (i >= at ? gap : 0));
+  test('no pause → not flagged', () => { const r = lthrFromTest({ t: times(0, 0), p, h: hArr }, laps, {}); eq(r.stopped, 0); eq(r.interrupted, false); });
+  test('flags a pause in the test', () => { const r = lthrFromTest({ t: times(1800, 180), p, h: hArr }, laps, {}); eq(r.stopped, 180); eq(r.interrupted, true); });
+  test('ignores a pause before the test', () => eq(lthrFromTest({ t: times(300, 180), p, h: hArr }, laps, {}).interrupted, false));
+  test('ignores a pause right before the test block', () => eq(lthrFromTest({ t: times(600, 180), p, h: hArr }, laps, {}).interrupted, false));
+  test('flags coasting without auto pause', () => eq(lthrFromTest({ p: p.map((w, i) => (i >= 1500 && i < 1530 ? 0 : w)), h: hArr }, laps, {}).stopped, 30));
+  // An abandoned 5 min attempt at 100 W in front of the full test
+  const p2 = [...Array(300).fill(100), ...p.slice(600, 2400)], h2 = [...Array(300).fill(140), ...hArr.slice(600, 2400)];
+  test('uses the longest attempt', () => {
+    const r = lthrFromTest({ p: p2, h: h2 }, [{ start: 0, end: 300, label: 'LTHR test' }, { start: 300, end: 2100, label: 'LTHR test' }], {});
+    eq(r.lthr, 168); near(r.avgPower, 235);
+  });
+  test('longest attempt first, short retry after', () => eq(lthrFromTest({ p, h: hArr }, [laps[1], { start: 2400, end: 2700, label: 'LTHR test' }], {}).lthr, 168));
+  test('restart within the same lap', () => { const r = lthrFromTest({ p: p2, h: h2 }, [{ start: 0, end: 2100, label: 'LTHR test' }], {}); eq(r.lthr, 168); near(r.avgPower, 235); });
 });
 
 describe('zones', () => {
