@@ -19,6 +19,18 @@ const BUILTIN = [
     source: `10m 45-70% "Warm-up"\n3x [\n  12m 90% "Sweet spot"\n  4m 55% "Recover"\n]\n6m 55-40% "Cool-down"`,
   },
   {
+    id: 'b-ss-3x15', name: 'Sweet Spot 3×15', description: 'Next step after 3×12: 45 minutes of sweet spot.',
+    source: `10m 45-70% "Warm-up"\n3x [\n  15m 90% "Sweet spot"\n  4m 55% "Recover"\n]\n5m 55-40% "Cool-down"`,
+  },
+  {
+    id: 'b-ss-2x25', name: 'Sweet Spot 2×25', description: 'Long sweet spot blocks: 50 minutes with only one break.',
+    source: `10m 45-70% "Warm-up"\n2x [\n  25m 90% "Sweet spot"\n  5m 55% "Recover"\n]\n5m 55-40% "Cool-down"`,
+  },
+  {
+    id: 'b-thr-3x10', name: 'Threshold 3×10', description: 'Shorter threshold efforts, the step before 2×20.',
+    source: `10m 45-70% "Warm-up"\n3m 95%\n4m 50%\n3x [\n  10m 98% "Threshold"\n  4m 55% "Recover"\n]\n5m 50-40% "Cool-down"`,
+  },
+  {
     id: 'b-thr-2x20', name: 'Threshold 2×20', description: 'Two long efforts just under FTP.',
     source: `10m 45-70% "Warm-up"\n3m 95%\n4m 50%\n2x [\n  20m 97% "Threshold"\n  5m 55% "Recover"\n]\n5m 50-40% "Cool-down"`,
   },
@@ -33,6 +45,14 @@ const BUILTIN = [
   {
     id: 'b-40-20', name: '40/20s', description: 'Short micro-intervals: 40 s hard, 20 s easy.',
     source: `10m 45-70% "Warm-up"\n2x [\n  10x [ 40s 125% "On", 20s 50% "Off" ]\n  6m 50% "Recover"\n]\n6m 50-40% "Cool-down"`,
+  },
+  {
+    id: 'b-30-15', name: '30/15s', description: 'Three sets of 13 × 30 s hard, 15 s easy. If your trainer reacts too slowly, use Slope mode.',
+    source: `12m 45-70% "Warm-up"\n3x [ 30s 120%, 1m 55% ]\n3m 50%\n3x [\n  13x [ 30s 118% "On", 15s 55% "Off" ]\n  4m 50% "Recover"\n]\n6m 50-40% "Cool-down"`,
+  },
+  {
+    id: 'b-sprints', name: 'Sprints 6×12 s', description: 'Easy ride with six all-out sprints. ERG is off during each sprint: shift to a harder gear just before it and go as hard as you can.',
+    source: `12m 45-65% "Warm-up"\n6x [\n  12s free "Sprint"\n  4m48s 60% "Easy"\n]\n8m 60-40% "Cool-down"`,
   },
   {
     id: 'b-lthr', name: 'LTHR Test (30 min)',

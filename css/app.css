@@ -500,6 +500,18 @@ table.laps { width: 100%; border-collapse: collapse; font-variant-numeric: tabul
 .ftp-notice.ftp-down { border-left-color: var(--z5); }
 .ftp-notice h2 { margin-top: 0; }
 
+/* ---------- coach ---------- */
+.coach { border-left: 3px solid var(--z4); }
+.coach-easy { border-left-color: var(--z2); }
+.coach-rest, .coach-done { border-left-color: var(--z1); }
+.coach-test { border-left-color: var(--z5); }
+.coach p { margin: 6px 0; }
+.coach-feel { margin-top: 14px; }
+.coach details { margin-top: 12px; }
+.coach summary { cursor: pointer; }
+.coach-opts { display: grid; gap: 10px; margin-top: 10px; justify-items: start; }
+.coach-off { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+
 /* ---------- mobile (<= 720px) ---------- */
 @media (max-width: 720px) {
   /* Prevent iOS Safari / Bluefy auto-zoom on focused form controls */
