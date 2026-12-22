@@ -265,12 +265,25 @@ function lthrCard(ride, app) {
   const apply = () => {
     const latest = app.store.state.riders.find(r => r.id === rider.id) ?? rider;
     app.store.upsertRider({ ...latest, lthr: res.lthr });
-    btn.remove();
+    action.replaceChildren();
     status.textContent = `Saved as LTHR for ${latest.name}. HR zones and hrTSS now use ${res.lthr} bpm.`;
     toast('LTHR updated');
   };
-  const btn = rider.lthr === res.lthr ? null
-    : h('button', { class: 'btn primary', onclick: apply }, `Set as LTHR for ${rider.name}`);
+  // Power alone can't tell whether the test was all-out, so ask before saving.
+  const action = h('div', { class: 'row' });
+  const askSave = () => {
+    status.textContent = '';
+    action.replaceChildren(
+      h('span', {}, 'Was this all-out? You could not have held more power for the 30 minutes.'),
+      h('button', { class: 'btn primary', onclick: apply }, 'Yes, save'),
+      h('button', { class: 'btn', onclick: () => {
+        showSetButton();
+        status.textContent = 'Not saved. This value is probably too low; repeat the test at a higher power.';
+      } }, 'No'));
+  };
+  const showSetButton = () => action.replaceChildren(
+    h('button', { class: 'btn primary', onclick: askSave }, `Set as LTHR for ${rider.name}`));
+  if (rider.lthr !== res.lthr) showSetButton();
   return h('div', { class: 'card lthr-card' },
     h('h2', {}, 'LTHR test result'),
     h('div', { class: 'lthr-value' }, `${res.lthr}`, h('span', { class: 'muted' }, ' bpm')),
@@ -278,7 +291,8 @@ function lthrCard(ride, app) {
       `Average heart rate over the last 20 minutes of the 30-minute test, at ${Math.round(res.avgPower)} W average (${Math.round((res.avgPower / ride.ftp) * 100)}% FTP). `,
       rider.lthr ? `Current LTHR: ${rider.lthr} bpm.` : 'No LTHR set yet.'),
     res.tooEasy ? h('p', { class: 'warn small' }, 'The test averaged under 90% of FTP, so it was probably below threshold and this LTHR is likely too low. Next time push the + button early to the hardest pace you can hold.') : null,
-    h('div', { class: 'row' }, btn, status));
+    res.interrupted ? h('p', { class: 'warn small' }, `You stopped pedaling for ${fmtClock(res.stopped)} during the test. Your heart rate drops in a break, so this LTHR is probably too low. Repeat the test without stopping.`) : null,
+    action, status);
 }
 
 const DEC_COLORS = { good: 'var(--z3)', moderate: 'var(--z4)', high: 'var(--z6)' };
