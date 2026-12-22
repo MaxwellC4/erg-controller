@@ -73,7 +73,7 @@ export function coachSection(app, rider, rides) {
         h('div', { class: 'coach-opts' },
           option('coachDays', 'Training days per week', [2, 3, 4, 5, 6]),
           option('coachHard', 'Hard sessions per week', [1, 2, 3]),
-          h('p', { class: 'muted small' }, `Rides under 30 TSS, such as short commutes, don't count as training days. Rides you don't record or add in History are unknown to the coach.`),
+          h('p', { class: 'muted small' }, `Rides under 30 TSS, such as short commutes, don't count as training days, but they do add to your fatigue. Add your commute under Regular rides.`),
           h('button', { class: 'btn small ghost', onclick: () => { store.update(s => { s.settings.coach = false; }); render(); } }, 'Turn off coach')))));
   }
 

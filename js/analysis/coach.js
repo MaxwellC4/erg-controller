@@ -8,6 +8,7 @@
 // - Fatigue (TSB, ramp rate), how you feel, illness and long breaks override the plan.
 import { localDay, dayNum, dayStr, weekStart, berlinToUnix } from './dates.js';
 import { loadSeries } from './load.js';
+import { recurringRides } from './recurring.js';
 import { getWorkout } from '../workout/library.js';
 import { expand, plannedMetrics, toWatts } from '../workout/model.js';
 
@@ -22,6 +23,7 @@ const WORK = new Set(['Sweet spot', 'Threshold', 'VO2', 'On', 'Under', 'Over']);
 const TESTS = { 'b-lthr': { label: 'LTHR test', min: 1500 }, 'b-ramp': { label: 'Ramp – go until failure', min: 300 } };
 
 const TRAINING_TSS = 30;   // smaller rides (commutes) don't count as a training day, unless they were a workout
+const REGULAR_TSS = 50;    // regular rides (commutes) only count as a training day from here on
 const BREAK_DAYS = 10;     // this long without riding: restart easy
 const TEST_EVERY = 42;     // days between tests
 const TEST_EVERY_RECOVERY = 28; // a recovery week is a good time to test, so test a bit earlier
@@ -45,7 +47,7 @@ export function completion(ride) {
   return planned ? Math.min(1, done / planned) : 0;
 }
 
-const isTraining = x => x.hard || x.tss >= TRAINING_TSS || (!!x.ride.workoutId && x.ride.workoutId !== 'b-recovery-30' && x.time >= 1800);
+const isTraining = x => x.ride.recurring ? x.tss >= REGULAR_TSS : x.hard || x.tss >= TRAINING_TSS || (!!x.ride.workoutId && x.ride.workoutId !== 'b-recovery-30' && x.time >= 1800);
 
 function classify(ride) {
   const day = dayNum(localDay(ride.startTime));
@@ -64,6 +66,7 @@ function classify(ride) {
     if (done > 0.2 || tss >= TRAINING_TSS) return { ...base, cat, done, hard: true };
     return base;
   }
+  if (ride.recurring && tss < REGULAR_TSS) return base; // a brisk commute doesn't use up a hard session
   return { ...base, hard: (IF >= 0.78 && tss >= 40) || tss >= 130 };
 }
 
@@ -100,7 +103,7 @@ function loadedWeeks(history, thisWeek) {
 // Returns { type: 'workout'|'test'|'easy'|'rest'|'done', id: workout id or null, title, reasons: [] }.
 export function suggest({ rides, rider, today, daysPerWeek = 4, hardPerWeek = 2, feel = null, ftpNotice = null }) {
   const n = dayNum(today);
-  const history = rides.filter(r => r.riderId === rider.id && dayNum(localDay(r.startTime)) <= n)
+  const history = [...rides, ...recurringRides(rider, rides, today)].filter(r => r.riderId === rider.id && dayNum(localDay(r.startTime)) <= n)
     .sort((a, b) => a.startTime - b.startTime).map(classify);
   const out = (type, id, ...reasons) => ({
     type, id, title: id ? builtin(id).name : type === 'done' ? 'Done for today' : 'Rest day', reasons: reasons.filter(Boolean),
@@ -116,6 +119,8 @@ export function suggest({ rides, rider, today, daysPerWeek = 4, hardPerWeek = 2,
   // ---- how you feel comes first ----
   if (feelToday === 'sick') return rest('You said you are sick. Training now won\'t make you fitter; wait until you feel normal again.', 'See a doctor before training if you have a fever, chest pain or trouble breathing.');
   // A recovery spin also finishes the day.
+  const regular = todays.find(x => x.ride.recurring && isTraining(x));
+  if (regular) return { ...out('done', null, 'This regular ride is your training for today.'), title: regular.ride.name };
   if (todays.some(x => isTraining(x) || (x.ride.workoutId && x.time >= 1200))) return out('done', null, 'You already trained today. Eat, drink and sleep well.');
   const sinceSick = feel?.lastSick ? n - dayNum(feel.lastSick) : Infinity;
   if (sinceSick >= 1 && sinceSick <= 2) return easy('b-recovery-30', 'You were sick a day or two ago, so start with a short easy spin.', 'Stop if anything feels off.');

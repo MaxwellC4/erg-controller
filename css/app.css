@@ -512,6 +512,11 @@ table.laps { width: 100%; border-collapse: collapse; font-variant-numeric: tabul
 .coach-opts { display: grid; gap: 10px; margin-top: 10px; justify-items: start; }
 .coach-off { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 
+.recurring > .row { margin-top: 12px; }
+.recurring-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); }
+.recurring-form { display: grid; gap: 12px; margin-top: 14px; justify-items: start; }
+.recurring-form .rider-fields { width: 100%; }
+
 /* ---------- mobile (<= 720px) ---------- */
 @media (max-width: 720px) {
   /* Prevent iOS Safari / Bluefy auto-zoom on focused form controls */

@@ -14,6 +14,7 @@ No virtual world, just clean intervals, Z2 rides and the numbers that matter.
   weekly TSS with optional target; per-rider starting CTL/ATL and LTHR in Settings
 - **Coach** (off by default, turn it on in Progress): suggests the next workout, easy ride, rest day or test
   from your ride history, fatigue and how you feel
+- **Regular rides** (Progress): add a commute once and it counts toward load and the coach, with days off
 - **Per-ride analysis:** aerobic decoupling (Pw:HR) of the main steady block, time in power and HR zones
 - **Manual activities** (commutes, outdoor rides) with TSS or an hrTSS estimate from average HR
 - **Full JSON backup** of riders, workouts, settings and all ride history
