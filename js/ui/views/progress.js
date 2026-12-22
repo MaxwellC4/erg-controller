@@ -6,6 +6,9 @@ import { fmtDuration, fmtNum } from '../../core/format.js';
 import { getVo2History } from '../../analysis/vo2service.js';
 import { getFtpStatus } from '../../analysis/ftpservice.js';
 import { ftpNoticeCard, ftpStats, startTest } from '../ftp.js';
+import { coachSection } from '../coach.js';
+import { recurringCard } from '../recurring.js';
+import { recurringRides } from '../../analysis/recurring.js';
 
 const RANGES = [['6w', '6 weeks', 42], ['3m', '3 months', 91], ['1y', '1 year', 365]];
 let rangeKey = '3m';
@@ -189,12 +192,13 @@ export async function mountProgress(root, app) {
   const rider = app.store.rider;
   root.replaceChildren(h('div', { class: 'page' }, h('h1', {}, 'Progress'), h('p', { class: 'muted' }, 'Loading…')));
   const rides = await app.db.listRides();
-  const acts = activitiesOf(rides, rider.id);
   const until = berlinToday();
+  const acts = activitiesOf([...rides, ...recurringRides(rider, rides, until)], rider.id);
+  const coach = [coachSection(app, rider, rides), recurringCard(app, rider, rides)];
   const series = loadSeries(acts, { until, initialCtl: rider.initialCtl ?? 0, initialAtl: rider.initialAtl ?? 0 });
 
   if (!series.length) {
-    root.replaceChildren(h('div', { class: 'page' }, h('h1', {}, 'Progress'),
+    root.replaceChildren(h('div', { class: 'page' }, h('h1', {}, 'Progress'), coach,
       h('p', { class: 'muted' }, `No rides with TSS for ${rider.name} yet. Ride a workout or add a manual activity in History.`)));
     return;
   }
@@ -224,6 +228,7 @@ export async function mountProgress(root, app) {
     h('div', { class: 'page-head' },
       h('h1', {}, 'Progress'),
       h('span', { class: 'muted small' }, `${rider.name} · as of ${fmtDay(until, { weekday: 'short', day: 'numeric', month: 'short' })}`)),
+    coach,
     h('div', { class: 'stats-row big-stats' },
       stat('Fitness (CTL)', h('span', { class: 'k-ctl' }, fmtNum(now.ctl))),
       stat('Fatigue (ATL)', h('span', { class: 'k-atl' }, fmtNum(now.atl))),

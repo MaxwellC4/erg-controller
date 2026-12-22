@@ -20,6 +20,9 @@ export const DEFAULT_SETTINGS = {
   intensityStep: 1,     // % per +/- press during a workout
   wattsStep: 5,         // W per +/- press in free ride ERG
   smoothing: 3,         // seconds of power averaging on the display
+  coach: false,         // workout suggestions on the Progress page
+  coachDays: 4,         // training days per week
+  coachHard: 2,         // hard sessions per week
 };
 
 function defaults() {
